@@ -75,7 +75,7 @@ const 설정 = {
     현재능력비중: 0.35, 잠재력비중: 0.65,
     모두의착각: 14,        // 10구단이 함께 잘못 보는 정도. ★ 크면 1라운더도 많이 망함
     구단별착각: 5,         // 구단마다 제각각 잘못 보는 정도
-    예상순번오차: 9,       // 업계 소문이 실제 구단 평가와 어긋나는 정도
+    관심순위오차: 9,       // 업계 소문이 실제 구단 평가와 어긋나는 정도
     남을확률흔들림: 14,    // '남을 확률'을 어림할 때 쓰는 흔들림
     급한자리가산: 4, 넘친자리감점: 8   // AI 구단도 자기 팀 빈자리를 따집니다
   },
@@ -327,10 +327,14 @@ function 새게임(seed){
   const 이름 = new Set(); while(이름.size < 60) 이름.add(pick(성씨) + pick(이름들));
   const 성향들 = shuffle(['후함','짬','공정','기복']), 스카우트 = 스카우트이름.map((n, i) => ({ 이름: n, 성향: 성향들[i] }));
   const g = { v: 3, 스카우트, 팀자리: 구단들.map(빈자리만들기), 단계: '조사', 포인트: 설정.기본.조사포인트, 선수: [...이름].map((n, i) => 선수만들기(i, n, 스카우트)), 순서: shuffle([0,1,2,3,4,5,6,7,8,9]), 지명: [], 본연차: 0 };
-  // 예상 순번: 업계에 도는 소문. 구단들의 평가와 비슷하지만 똑같지는 않다
-  [...g.선수].map(p => [p, p.평판 + gauss(0, 설정.AI구단.예상순번오차)]).sort((a, b) => b[1] - a[1]).forEach(([p], i) => p.예상 = i + 1);
+  // 다른 구단의 관심 순위. 화면에는 숫자로 보여주지 않고 '남을 확률'을 어림할 때만 쓴다
+  [...g.선수].map(p => [p, p.평판 + gauss(0, 설정.AI구단.관심순위오차)]).sort((a, b) => b[1] - a[1]).forEach(([p], i) => p.관심 = i + 1);
+  // 작년 순위: 프로야구처럼 하위 팀부터 지명한다. 순서의 맨 앞이 작년 10위
+  let 벌 = Array.from({ length: 5 }, () => Math.floor(uni(0, 5))).sort((a, b) => b - a); const 승 = [88, 83, 79, 76, 73].map((v, i) => v + 벌[i]);
+  g.작년승 = [...승, ...승.map(v => 144 - v).reverse()]; g.굴림 = 0;   // 굴림: 0 주사위 전, 1 굴린 뒤, 2 스카우트 시작
   g.rs = 씨앗; return g;
 }
+const 작년순위 = (g, 팀) => 10 - g.순서.indexOf(팀);
 const 최대조사 = 3;
 const 다음비용 = p => p.조사 < 최대조사 ? 설정.기본.조사비용[p.조사] : Infinity;
 function 조사하기(g, id){
@@ -360,12 +364,12 @@ function 내지명(g, id){
   지명하기(g, p); 내차례까지(g); return true;
 }
 
-// 다음 우리 차례까지 남아 있을 확률. 공개된 예상 순번만 보고 어림한다 (다른 구단의 속마음은 모른다)
+// 다음 우리 차례까지 남아 있을 확률. 소문으로 도는 관심 순위로 어림한다 (다른 구단의 속마음은 모른다)
 function 남을확률(g, 횟수 = 300){
   const 지금 = g.지명.length; let 다음 = 지금 + 1; while(다음 < 총지명() && g.순서[다음 % 10] !== 0) 다음++;
   if(다음 >= 총지명()) return null;
   const 사이 = 다음 - 지금 - 1, l = 남은선수(g), 기억 = 씨앗, n = new Map(l.map(p => [p.id, 0]));
-  for(let i = 0; i < 횟수; i++) l.map(p => [p.예상 + gauss(0, 설정.AI구단.남을확률흔들림), p.id]).sort((a, b) => a[0] - b[0]).slice(사이).forEach(x => n.set(x[1], n.get(x[1]) + 1));
+  for(let i = 0; i < 횟수; i++) l.map(p => [(p.관심 || p.예상) + gauss(0, 설정.AI구단.남을확률흔들림), p.id]).sort((a, b) => a[0] - b[0]).slice(사이).forEach(x => n.set(x[1], n.get(x[1]) + 1));
   씨앗 = 기억; for(const [k, v] of n) n.set(k, v / 횟수); return n;
 }
 
@@ -494,6 +498,7 @@ function 통산글(p){
 :root[data-theme=C]{--scoreboard:#131A2B;--field:#1A2338;--turf:#232E47;--row-on:#2E3B5A;--line-soft:#334060;--line:#42506F;--line-strong:#8090B4;--chalk:#E9EDF5;--chalk-2:#C8D0E0;--chalk-3:#A6B1C8;--pole:#FFC979;--on-pole:#1A2338;--on-grade:#131A2B;
 --g20:#6C9CF0;--g30:#8AB0EE;--g40:#A8C3EC;--g45:#C0CFE6;--g50:#D8DAE0;--g55:#E4C5B9;--g60:#F0AF92;--g65:#F1A083;--g70:#F39073;--g80:#F56D55}
 *{box-sizing:border-box;min-width:0}
+#app{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}.foot{margin-top:auto}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--field);color:var(--chalk);font:400 14px/1.5 var(--font-ko);word-break:keep-all;overflow-wrap:anywhere}
 h1,h2,h3,p{margin:0}
@@ -581,7 +586,7 @@ td.g small{font-size:13px;font-weight:600;opacity:.85}
 ul{list-style:none;margin:0;padding:0}
 textarea{width:100%;min-height:64px;background:var(--turf);border:1px solid var(--line-strong);padding:8px;font-size:16px;resize:vertical}
 .list{background:var(--scoreboard);border-right:1px solid var(--line);overflow:auto}
-.list button.li{display:grid;grid-template-columns:1fr auto auto;gap:8px;width:100%;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;min-height:38px;padding:2px 10px;text-align:left;align-items:center}
+.list button.li{display:grid;grid-template-columns:32px 1fr auto auto;gap:8px;width:100%;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;min-height:38px;padding:2px 10px;text-align:left;align-items:center}
 .list button.li.on{background:var(--row-on)}
 .list .lh{position:sticky;top:0;background:var(--scoreboard);z-index:1;padding:8px 10px;border-bottom:1px solid var(--line-strong);display:flex;justify-content:space-between;align-items:center}
 .report .mid,.report .side{padding:14px}
@@ -599,10 +604,44 @@ details{margin:10px 0}summary{cursor:pointer;padding:8px 0;font-weight:700}
 .grade{font:700 104px/.9 var(--font-num)}
 .cardimg{display:block;width:100%;max-width:540px;border:1px solid var(--line)}
 /* 표지 */
-.cover{min-height:100vh;min-height:100dvh;padding:9vh 20px 24px;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.cover{width:100%;min-height:100vh;min-height:100dvh;padding:9vh 20px 24px;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
 .cover h1{font-size:44px;font-weight:900;letter-spacing:-.03em;line-height:1.15}
 .cover .btns{margin-top:auto;display:grid;gap:8px}
-@media(min-width:720px){
+/* 얼굴 */
+.face{display:block;flex:none;border-radius:var(--radius)}
+.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.faces .face{width:100%;height:auto}
+th .face{display:inline-block}
+.who2{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end}.who2>div:nth-child(2){flex:1}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.strip>div{flex:0 0 auto;width:72px;padding:6px 4px;text-align:center;line-height:1.35;border:1px solid var(--line-soft)}.strip .me{background:var(--row-on);border-color:var(--chalk)}.strip .face{margin:0 auto 3px}.strip b{display:block;font-size:13px}.strip .lab{display:block}
+.strip.six{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));max-width:680px}.strip.six>div{width:auto}
+.then{display:flex;gap:8px;align-items:center}.then>div{margin-left:6px}
+.nw{display:flex;gap:10px;align-items:center}.tall td{height:54px}
+.hls{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px 26px}.hl{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line-soft)}.hl .num{font-size:16px;white-space:nowrap}
+/* 주사위 */
+.roll{width:100%;max-width:640px;margin:0 auto}.die{width:132px;height:132px;margin:26px auto;border:3px solid var(--chalk);background:var(--scoreboard);border-radius:var(--radius);font:700 92px/126px var(--font-num);text-align:center;font-variant-numeric:tabular-nums}.die.wait{color:var(--chalk-3)}
+/* 휴대폰 목록 */
+.sel{display:flex;align-items:center;gap:6px}select{background:var(--turf);border:1px solid var(--line-strong);min-height:40px;padding:4px 6px;font-size:16px;max-width:150px}
+.plist{border-top:1px solid var(--line-strong)}
+.pr{display:grid;grid-template-columns:58px 1fr 74px 34px;gap:9px;align-items:center;padding:6px 0;line-height:1.35;border-bottom:1px solid var(--line-soft);cursor:pointer}
+.pr.on{background:var(--row-on);box-shadow:-14px 0 0 var(--row-on),14px 0 0 var(--row-on)}
+.pf{border:0;padding:0;min-height:0}.pm .link{font-weight:700;font-size:17px;text-decoration:none;min-height:24px}
+.ps{display:flex;gap:9px;white-space:nowrap;overflow:hidden;font-size:15px;color:var(--chalk-2)}.ps b{color:var(--chalk);font-weight:700}
+.pv{text-align:right;line-height:1.2}.pv>.num:first-child{font-size:24px;font-weight:700}.pv .num.warn,.pv .num+.num{font-size:13px;margin-left:3px}.pv .band{width:100%;height:10px;margin-top:3px}
+.pr .star{width:34px;min-height:44px;font-size:21px}
+.tabs{display:flex;margin:14px -14px 0;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;min-height:46px;font-size:15px;color:var(--chalk-2)}.tabs button[aria-selected=true]{border-color:var(--chalk);color:var(--chalk);font-weight:700}
+@media(max-width:719px){
+ .only-l{display:none!important}body.menu #app{min-height:calc(100dvh - 56px - env(safe-area-inset-bottom))}
+ body.menu{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+ body.menu .nav{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--scoreboard);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+ body.menu .nav button{min-height:56px;font-size:15px;border-bottom:0;border-top:3px solid transparent}body.menu .nav button[aria-current=page]{border-color:var(--chalk)}
+ body.menu .foot{bottom:calc(56px + env(safe-area-inset-bottom));padding-bottom:8px}
+ body{font-size:15px}.lab{font-size:13px}.seats small{font-size:13px}.seats button{min-height:50px}
+ .big-name{font-size:32px}.fv{font-size:58px}.who2 .face{width:84px;height:84px}.who2>div:nth-child(2) p{white-space:nowrap}.fvbox .lab{font-size:12px}
+ .side1{flex:0 0 auto!important}.foot button{padding:6px 10px}
+ .report:not(.tab0) .t0,.report:not(.tab1) .t1,.report:not(.tab2) .t2{display:none}
+ .report .mid{padding-bottom:0}.report .side{border-top:0;padding-top:0;background:var(--field)}.side>.sec:first-child{border-top:1px solid var(--line);padding-top:16px}
+}
+@media(min-width:720px){.fvbox{text-align:right}
  .top{display:flex;align-items:center}.top1{flex:1;order:2}.nav{order:1;padding-left:6px}.nav button{padding:4px 16px;white-space:nowrap}.top1 .ttl{display:none}
  .report{display:grid;grid-template-columns:236px 1fr}
  .report .list{display:block;position:sticky;top:48px;width:auto;height:calc(100vh - 48px);z-index:1;grid-row:1/3}
@@ -620,12 +659,45 @@ details{margin:10px 0}summary{cursor:pointer;padding:8px 0;font-weight:700}
 <body>
 <div id="app"></div>
 <script>
+/* ============================ 선수 캐리커처 ============================
+   이름으로 얼굴을 정하므로 같은 선수는 언제나 같은 얼굴입니다. 얼굴형과 어깨는 실제 키, 몸무게를 따릅니다.
+   표정과 생김새에는 능력 힌트가 없습니다. 기분: 0 보통, 1 웃음, -1 시무룩 / 프로: 구단 모자 / 맨머리: 모자를 벗음 */
+const 구단색 = ['#2F6DB5','#B4552D','#5B7F3A','#6A55A8','#C2873A','#A83E4E','#2E7F7A','#7A6248','#3E6E96','#B8683F'];
+function 얼굴(p, { 기분 = 0, 프로 = false, 맨머리 = false, 크기 = 56 } = {}){
+  let h = 7; for(const c of p.이름 + p.학교) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const R = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const U = (a, b) => a + (b - a) * R(), P = a => a[Math.floor(R() * a.length)], n = v => v.toFixed(1);
+  const 체격 = clamp((p.기록.몸무게 / (p.기록.키 / 100) ** 2 - 19) / 9, 0, 1);
+  const 살 = P(['#F3CFAE','#EBC09A','#DDAA80','#CE9870','#F0C8A4']), 먹 = '#1C1A18', 털 = P(['#1C1A18','#2A211C','#3A2B22']);
+  const 학교색 = P(['#B23A3A','#2C5A92','#2F7048','#6B4A8E','#C07A2A','#33434E']), 색 = 프로 && p.팀 !== null ? 구단색[p.팀] : 학교색, 글자 = (프로 && p.팀 !== null ? 구단들[p.팀] : p.학교)[0];
+  const w = 18 + 체격 * 9 + U(-1.5, 2.5), 턱 = U(0.35, 1.05), H = U(27, 38) - 체격 * 3, 귀 = U(4, 9), 눈높이 = 50, 입높이 = 47 + H * 0.66;
+  const 눈폭 = w * U(0.36, 0.52), 눈 = P(['점','가는','동그란','졸린','큰','치켜']), 코 = P(['ㄴ','공','긴','세모','넓은']), 코크 = U(0.8, 1.6), 눈썹 = U(1.8, 5), 기울 = U(-3, 3.5), 입 = P(['일자','삐죽','이빨','작은','벌린']), 머리 = P(['짧은','앞머리','곱슬','민']);
+  const 안경 = R() < 0.14, 주근깨 = R() < 0.18, 점 = R() < 0.16, 아이블랙 = R() < 0.16, 반창고 = R() < 0.08, 왼손 = p.자리.startsWith('좌완'), 포수 = p.자리 === '포수', 어깨 = 27 + 체격 * 13;
+  const 선 = `stroke="${먹}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`, 줄 = (d, 굵 = 2, c = 먹) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${굵}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const 눈그림 = x => { const y = 눈높이; if(기분 > 0) return 줄(`M${n(x - 4)} ${y + 1}q4 -5 8 0`, 2.4);
+    return { 점: `<circle cx="${n(x)}" cy="${y}" r="2.2" fill="${먹}"/>`, 가는: 줄(`M${n(x - 4)} ${y}h8`, 2.6), 동그란: `<circle cx="${n(x)}" cy="${y}" r="4" fill="#fff" ${선}/><circle cx="${n(x)}" cy="${y}" r="1.7" fill="${먹}"/>`, 졸린: `<path d="M${n(x - 4.5)} ${y}h9a4.5 4.5 0 0 1 -9 0Z" fill="#fff" ${선}/><circle cx="${n(x)}" cy="${y + 1.6}" r="1.5" fill="${먹}"/>`, 큰: `<ellipse cx="${n(x)}" cy="${y}" rx="4.4" ry="5.6" fill="#fff" ${선}/><circle cx="${n(x)}" cy="${y + 1}" r="2.4" fill="${먹}"/>`, 치켜: 줄(`M${n(x - 4)} ${x < 50 ? y - 2 : y + 2}L${n(x + 4)} ${x < 50 ? y + 2 : y - 2}`, 2.8) }[눈]; };
+  const k = 코크, 코그림 = { ㄴ: 줄(`M50 51v${n(6 * k)}h${n(4 * k)}`), 공: `<circle cx="50" cy="${n(54 + 2 * k)}" r="${n(3.4 * k)}" fill="${살}" ${선}/>`, 긴: 줄(`M48 48q${n(-3 * k)} ${n(11 * k)} 3 ${n(10 * k)}`), 세모: `<path d="M50 50l${n(4.5 * k)} ${n(7 * k)}h${n(-9 * k)}Z" fill="${살}" ${선}/>`, 넓은: 줄(`M${n(50 - 5 * k)} 57q2 -4 ${n(5 * k)} -1q${n(5 * k - 2)} -3 ${n(5 * k)} 1`) }[코];
+  const y = Math.max(입높이, 61 + (코 === '긴' ? 2 : 0)), 입그림 = 기분 > 0 ? `<path d="M41 ${n(y - 2)}q9 3 18 0q-2 9 -9 9t-9 -9Z" fill="#fff" ${선}/>` : 기분 < 0 ? 줄(`M43 ${n(y + 3)}q7 -6 14 0`, 2.4) : { 일자: 줄(`M43 ${n(y)}h14`, 2.4), 삐죽: 줄(`M44 ${n(y + 1)}q7 2 13 -4`, 2.4), 이빨: `<path d="M42 ${n(y - 2)}h16v3q-8 5 -16 0Z" fill="#fff" ${선}/>`, 작은: 줄(`M47 ${n(y)}h6`, 2.6), 벌린: `<ellipse cx="50" cy="${n(y + 1)}" rx="4" ry="3.4" fill="#7A2E2A" ${선}/>` }[입];
+  const 모자 = 맨머리 ? { 짧은: `<path d="M${n(50 - w)} 42C${n(50 - w - 1)} 8 ${n(50 + w + 1)} 8 ${n(50 + w)} 42Q50 24 ${n(50 - w)} 42Z" fill="${털}"/>`, 앞머리: `<path d="M${n(50 - w)} 44C${n(50 - w - 3)} 6 ${n(50 + w + 3)} 6 ${n(50 + w)} 44L${n(50 + w * 0.5)} 33L54 40L46 32L40 41L${n(50 - w * 0.7)} 33Z" fill="${털}"/>`, 곱슬: [-1, -0.6, -0.2, 0.2, 0.6, 1].map(t => `<circle cx="${n(50 + w * t * 0.9)}" cy="${n(20 + t * t * 12)}" r="9" fill="${털}"/>`).join(''), 민: `<path d="M${n(50 - w)} 38C${n(50 - w + 1)} 12 ${n(50 + w - 1)} 12 ${n(50 + w)} 38Q50 18 ${n(50 - w)} 38Z" fill="${털}" opacity=".45"/>` }[머리]
+    : `<path d="M${n(50 - w - 1.5)} 39C${n(50 - w - 3)} 6 ${n(50 + w + 3)} 6 ${n(50 + w + 1.5)} 39Z" fill="${색}" ${선}/>` + (포수 ? `<path d="M${n(50 - w - 2)} 37h${n(2 * w + 4)}v5h${n(-2 * w - 4)}Z" fill="${먹}"/><path d="M${n(50 - w - 1)} 41v14M${n(50 + w + 1)} 41v14" stroke="${먹}" stroke-width="3"/>` : `<path d="M${n(50 - w - 5)} 40Q50 26 ${n(50 + w + 5)} 40Q50 45 ${n(50 - w - 5)} 40Z" fill="${색}" ${선}/><path d="M${n(50 - w - 5)} 40Q50 26 ${n(50 + w + 5)} 40Q50 45 ${n(50 - w - 5)} 40Z" fill="#000" opacity=".28"/>`) + `<text x="50" y="${포수 ? 31 : 29}" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="13" fill="#fff">${글자}</text>`;
+  const 도구 = 맨머리 ? '' : p.투수 ? `<g transform="translate(${왼손 ? 86 : 14} 84)"><circle r="9" fill="#FBF8EF" ${선}/>${줄('M-5 -6q4 6 0 12M5 -6q-4 6 0 12', 1.4, '#B23A3A')}</g>` : 포수 ? `<ellipse cx="15" cy="86" rx="13" ry="12" fill="#9A6236" ${선}/>${줄('M8 82q7 6 14 0', 1.6)}` : `<path d="M88 100L80 58q-1 -6 3 -7t5 5L97 100Z" fill="#D2A264" ${선}/>`;
+  return `<svg class="face" width="${크기}" height="${크기}" viewBox="0 0 100 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#8FA79B"/><path d="M${n(50 - 어깨)} 101q2 -17 ${n(어깨 - 8)} -19h16q${n(어깨 - 10)} 2 ${n(어깨 - 8)} 19Z" fill="#F2EFE4" ${선}/><path d="M42 82l8 9l8 -9v19M50 91v10" fill="none" stroke="${색}" stroke-width="2.4"/><path d="M${n(43 - 체격 * 3)} 70h${n(14 + 체격 * 6)}v13l-${n(7 + 체격 * 3)} 6l-${n(7 + 체격 * 3)} -6Z" fill="${살}" ${선}/>
+  <ellipse cx="${n(50 - w)}" cy="52" rx="${n(귀 * 0.62)}" ry="${n(귀)}" fill="${살}" ${선}/><ellipse cx="${n(50 + w)}" cy="52" rx="${n(귀 * 0.62)}" ry="${n(귀)}" fill="${살}" ${선}/>
+  <path d="M${n(50 - w)} 46C${n(50 - w)} ${n(46 - H * 1.05)} ${n(50 + w)} ${n(46 - H * 1.05)} ${n(50 + w)} 46C${n(50 + w)} ${n(46 + H * 0.65)} ${n(50 + w * 턱)} ${n(46 + H)} 50 ${n(46 + H)}C${n(50 - w * 턱)} ${n(46 + H)} ${n(50 - w)} ${n(46 + H * 0.65)} ${n(50 - w)} 46Z" fill="${살}" ${선}/>
+  ${프로 ? `<path d="M${n(50 - w * 0.55)} ${n(46 + H * 0.86)}q${n(w * 0.55)} 7 ${n(w * 1.1)} 0" fill="none" stroke="${털}" stroke-width="4" opacity=".22"/>` : ''}<path d="M${n(50 - w + 0.5)} 38v9M${n(50 + w - 0.5)} 38v9" stroke="${털}" stroke-width="4"/>${주근깨 ? [-1, 1].map(s => [0, 3, 6].map(d => `<circle cx="${n(50 + s * (눈폭 + d - 2))}" cy="${58 + d % 2 * 2}" r=".9" fill="#9A5F3C"/>`).join('')).join('') : ''}${아이블랙 && !맨머리 ? [-1, 1].map(s => 줄(`M${n(50 + s * 눈폭 - 4)} 57h8`, 3)).join('') : ''}${점 ? `<circle cx="${n(50 + w * 0.5)}" cy="${n(y - 3)}" r="1.4" fill="${먹}"/>` : ''}${반창고 ? `<rect x="${n(50 - w * 0.75)}" y="60" width="9" height="4" rx="1.5" fill="#F7E3C8" stroke="${먹}" transform="rotate(-18 ${n(50 - w * 0.6)} 62)"/>` : ''}
+  ${눈그림(50 - 눈폭)}${눈그림(50 + 눈폭)}${안경 ? `<circle cx="${n(50 - 눈폭)}" cy="50" r="7" fill="none" ${선}/><circle cx="${n(50 + 눈폭)}" cy="50" r="7" fill="none" ${선}/>${줄(`M${n(50 - 눈폭 + 7)} 50H${n(50 + 눈폭 - 7)}`)}` : ''}${줄(`M${n(50 - 눈폭 - 5)} ${n(43.5 - 기울 + (기분 < 0 ? 3 : 0))}L${n(50 - 눈폭 + 4)} ${n(43.5 + 기울 - (기분 < 0 ? 3 : 0))}M${n(50 + 눈폭 - 4)} ${n(43.5 + 기울 - (기분 < 0 ? 3 : 0))}L${n(50 + 눈폭 + 5)} ${n(43.5 - 기울 + (기분 < 0 ? 3 : 0))}`, 눈썹, 털)}${코그림}${입그림}${모자}${도구}</svg>`;
+}
+// 그해 처지에 맞는 얼굴: 스타와 주전은 웃고, 재활과 방출은 시무룩하다
+const 해얼굴 = (p, s, 크기) => 얼굴(p, { 프로: true, 크기, 맨머리: !s, 기분: !s || s.결장 || s.방출 ? -1 : s.역할 >= 2 ? 1 : 0 });
+const 끝얼굴 = (p, 크기) => 얼굴(p, { 프로: true, 크기, 맨머리: p.시즌.length < 10 || !!p.시즌[9].방출, 기분: p.결말 >= 2 ? 1 : p.결말 === 1 ? 0 : -1 });
+
 /* ============================ 화면 (브라우저에서만 실행) ============================ */
 if(typeof document !== 'undefined'){
 const 저장키 = 'scout-board-v3', 테마키 = 'scout-theme', $app = document.getElementById('app');
 const 테마들 = { A: '전광판', B: '기록지', C: '야간' };
 let G = null, 저장됨 = true, 화면 = '표지', 확인중 = null, 보는해 = 1, 자동 = true, 타이머 = null, 카드주소 = null;
-let 필터 = '전체', 보기 = '능력', 모음 = '', 정렬 = { k: '성적', d: -1 }, 고른 = [], 보는선수 = 0, 서랍 = false, 설명 = null, 후보 = null, 확률 = null, 확률때 = -1;
+let 필터 = '전체', 보기 = '능력', 모음 = '', 정렬 = { k: '성적', d: -1 }, 고른 = [], 보는선수 = 0, 서랍 = false, 설명 = null, 후보 = null, 확률 = null, 확률때 = -1, 탭 = '요약', 새자료 = null, 굴리는중 = false;
+const 폰 = () => matchMedia('(max-width:719px)').matches;
 const 스크롤 = {}, 띠기억 = {}, 쪽위치 = {};
 const 저장소 = { 읽기(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, 쓰기(k, v){ try{ localStorage.setItem(k, v); return true; }catch(e){ return false; } } };
 const 저장 = () => { 저장됨 = 저장소.쓰기(저장키, JSON.stringify(G)); };
@@ -664,7 +736,7 @@ function GradeCell(현, 미){   // 보드용: 50은 투명, 멀어질수록 진�
 const 오차글 = (e, 한계) => `<span class="num ${e >= 한계 ? 'warn' : ''}">±${e}</span>`;
 const 별버튼 = p => `<button class="star" data-a="별" data-v="${p.id}" aria-pressed="${p.별}" aria-label="${p.이름} 별표">${p.별 ? '★' : '☆'}</button>`;
 const 이름칸 = p => `<td class="l"><span class="nm">${별버튼(p)}<button class="link" data-a="리포트" data-v="${p.id}">${p.이름}</button></span></td><td class="l k">${자리짧게(p)}</td>`;
-const 자리표시 = p => { const s = 자리상태(G, 0, 묶음(p)); return s === '급함' ? '<span class="warn">급한 자리</span>' : s === '넘침' ? '자리 없음' : '빈자리'; };
+const 자리표시 = p => { const s = 자리상태(G, 0, 묶음(p)); return s === '급함' ? '<span class="warn">급한 자리</span>' : s === '넘침' ? '충분한 자리' : '필요한 자리'; };
 
 /* ---------- 공통 틀 ---------- */
 function 그리기(맨위){
@@ -673,8 +745,9 @@ function 그리기(맨위){
   document.querySelectorAll('[data-band]').forEach(e => 띠기억[e.dataset.band] = [e.style.left, e.style.width]);
   document.querySelectorAll('[data-mark]').forEach(e => 띠기억['m' + e.dataset.mark] = e.style.left);
   const y = scrollY, f = document.activeElement && document.activeElement.dataset ? { ...document.activeElement.dataset } : {};
-  const 이름 = 화면 === '표지' ? '표지' : G.단계 === '시즌' || G.단계 === '결과' ? G.단계 : 화면;
-  $app.innerHTML = { 표지, 보드: 보드화면, 리포트: 리포트화면, 드래프트: 드래프트화면, 시즌: 시즌화면, 결과: 결과화면 }[이름]();
+  const 이름 = 화면 === '표지' ? '표지' : G.굴림 < 2 ? '순번' : G.단계 === '시즌' || G.단계 === '결과' ? G.단계 : 화면;
+  document.body.classList.remove('menu');
+  $app.innerHTML = { 표지, 순번: 순번화면, 보드: 보드화면, 리포트: 리포트화면, 드래프트: 드래프트화면, 시즌: 시즌화면, 결과: 결과화면 }[이름]();
   if(!저장됨 && 화면 !== '표지') $app.insertAdjacentHTML('beforeend', '<p class="wrap warn">이 브라우저에서는 자동 저장이 막혀 있습니다. 창을 닫으면 진행 상황이 사라집니다.</p>');
   document.querySelectorAll('[data-scroll]').forEach(e => { const s = 스크롤[e.dataset.scroll]; if(s){ e.scrollLeft = s[0]; e.scrollTop = s[1]; } });
   scrollTo(0, 맨위 ? 0 : y);
@@ -688,20 +761,35 @@ function 그리기(맨위){
   if(이름 === '결과') 카드붙이기();
 }
 const 테마버튼 = () => `<button data-a="테마" aria-label="화면 색 바꾸기. 지금은 ${테마들[테마]}">색: ${테마들[테마]}</button>`;
-const 상단 = 제목 => { const 메뉴 = G.단계 === '조사' || G.단계 === '지명';
+const 상단 = 제목 => { const 메뉴 = G.단계 === '조사' || G.단계 === '지명'; document.body.classList.toggle('menu', 메뉴);
   return `<header class="top"><div class="top1"><b class="${메뉴 ? 'ttl' : ''}">${제목}</b><span class="pt">${G.단계 === '조사' ? `<span class="lab">조사 포인트</span> <span class="num">${G.포인트}</span>` : G.단계 === '지명' && G.지명.length < 총지명() ? `<span class="lab">${라운드(G)}라운드</span> <span class="num">${G.지명.length + 1}순위</span>` : ''}</span>${테마버튼()}</div>
   ${메뉴 ? `<nav class="nav">${[['보드','유망주 보드'],['리포트','선수 리포트'],['드래프트','드래프트 룸']].map(([k, t]) => `<button data-a="화면" data-v="${k}" ${화면 === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>` : ''}</header>`; };
+// 작년 순위 정하기: 주사위 한 번으로 우리 팀 순위와 지명 순서가 정해진다
+function 순번화면(){
+  const 위 = 작년순위(G, 0), 차례 = G.순서.indexOf(0) + 1, 후 = G.굴림 === 1, 표 = [...G.순서].reverse();
+  return `<header class="top"><div class="top1"><b>${구단들[0]}</b><span class="pt"></span>${테마버튼()}</div></header><main class="wrap roll"><h2>${후 ? `작년 우리 팀은 ${위}위였습니다` : '작년에 우리 팀은 몇 위였을까요?'}</h2>
+  <p class="txt">${후 ? `그래서 매 라운드 <b>${차례}번째</b>로 지명합니다.` : '순위가 낮은 팀부터 먼저 지명합니다. 주사위는 한 번만 굴립니다.'}</p>
+  <div class="die ${후 ? '' : 'wait'}" id="die" aria-live="polite">${후 ? 위 : '?'}</div>
+  ${후 ? `<div class="box"><table><thead><tr><th class="l">작년 순위</th><th class="l">구단</th><th>승</th><th>패</th><th>지명</th></tr></thead><tbody>${표.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]}</td><td>${G.작년승[i]}</td><td>${144 - G.작년승[i]}</td><td>${10 - i}번째</td></tr>`).join('')}</tbody></table></div><p class="lab" style="margin-top:8px">뒤에서 뽑는다고 불리하지 않습니다. 스카우트 등급은 지명 순서에 맞는 기대치와 비교해 매깁니다.</p>` : ''}</main>
+  <div class="foot">${후 ? '<button class="main" data-a="굴림끝">스카우트 시작</button>' : `<button class="main" data-a="굴리기" ${굴리는중 ? 'disabled' : ''}>${굴리는중 ? '굴리는 중' : '주사위 굴리기'}</button>`}</div>`;
+}
+function 굴리기(){
+  const 끝 = () => { 굴리는중 = false; if(!G || G.굴림 !== 0) return; G.굴림 = 1; 저장(); 그리기(true); };
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return 끝();
+  굴리는중 = true; 그리기(); let n = 0;
+  (function 한번(){ const d = document.getElementById('die'); if(!d) { 굴리는중 = false; return; } if(++n > 16) return 끝(); d.textContent = 1 + Math.floor(Math.random() * 10); d.style.transform = `rotate(${n % 2 ? -7 : 7}deg)`; setTimeout(한번, 45 + n * 9); })();
+}
 function 표지(){
-  const 칸 = Array.from({ length: 10 }, (_, i) => `<th>${i + 1}</th>`).join('');
+  const 표지얼굴 = [['호든솔','모래톱고','포수',181,96],['진바람','윤슬고','우완 투수',191,78],['맹두리','솔내공고','유격수',172,62],['표우람','돌다리고','1루수',184,106]].map(([이름, 학교, 자리, 키, 몸무게]) => ({ 이름, 학교, 자리, 투수: 자리.includes('투수'), 팀: null, 기록: { 키, 몸무게 } }));
   return `<main class="cover"><div><p class="lab">${구단들[0]} 스카우트 팀</p><h1>10년 뒤를<br>뽑는다</h1></div>
-  <div class="box"><table class="line"><thead><tr><th>지명</th>${칸}</tr></thead><tbody>${[1,2,3].map(r => `<tr><td>${r}라운드</td>${'<td class="na">–</td>'.repeat(10)}</tr>`).join('')}</tbody></table></div>
+  <div class="faces">${표지얼굴.map(p => 얼굴(p, { 크기: 84 })).join('')}</div>
   <p class="txt">고교 선수 60명의 기록과 측정 자료를 읽고 여섯 명을 지명합니다. 보이는 능력치는 전부 추정입니다. 조사 포인트 ${설정.기본.조사포인트}점으로 오차를 줄이세요.</p>
   <p class="txt">평균자책점과 타율은 운에 속습니다. 삼진, 볼넷, 타구 속도를 같이 보세요.</p>
   <div class="btns">${G ? `<button class="main" data-a="이어하기">이어서 하기</button><button data-a="새로">${확인중 === '새' ? '저장된 판이 지워집니다. 새로 시작' : '새로 시작'}</button>` : '<button class="main" data-a="새로">스카우트 시작</button>'}${테마버튼()}</div></main>`;
 }
 
 /* ---------- 유망주 보드 ---------- */
-const 줄값 = (p, k) => k === '이름' ? p.이름 : k === '위치' ? 묶음(p) + p.자리 : k === '성적' ? 성적점수(p) : k === 'fv' ? 지금추정(p).fv : k === '오차' ? 지금추정(p).fv오차 : k === '조사' ? p.조사 : k === '확률' ? (확률 ? 확률.get(p.id) : null) : k === '예상' || k === '나이' || k === '상대' ? p[k] : k[0] === 't' ? 지금추정(p).미래[+k[1]] : k === '메모' ? p.메모 || null : 기록값(p, k);
+const 줄값 = (p, k) => k === '이름' ? p.이름 : k === '위치' ? 묶음(p) + p.자리 : k === '성적' ? 성적점수(p) : k === 'fv' ? 지금추정(p).fv : k === '오차' ? 지금추정(p).fv오차 : k === '조사' ? p.조사 : k === '확률' ? (확률 ? 확률.get(p.id) : null) : k === '나이' || k === '상대' ? p[k] : k[0] === 't' ? 지금추정(p).미래[+k[1]] : k === '메모' ? p.메모 || null : 기록값(p, k);
 function 명단(){
   const { k, d } = 정렬;
   return G.선수.filter(p => p.팀 === null && (필터 === '전체' || 묶음(p) === 필터) && (!모음 || (모음 === '별표' ? p.별 : p.조사 > 0))).sort((a, b) => {
@@ -710,29 +798,43 @@ function 명단(){
 }
 const 머리 = (k, t, c = '', 기본 = -1) => `<th class="${c}" ${정렬.k === k ? `aria-sort="${정렬.d < 0 ? 'descending' : 'ascending'}"` : ''}><button data-a="정렬" data-v="${k}" data-d="${기본}">${t}${정렬.k === k ? (정렬.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
 function 필터줄(){
-  return `<div class="seats" role="group" aria-label="포지션 고르기">${['전체', ...묶음들].map(f => { const t = G.팀자리[0], 남 = f === '전체' ? 0 : t.수[f] - 뽑은수(G, 0, f); return `<button data-a="필터" data-v="${f}" aria-pressed="${f === 필터}" class="${f === 필터 ? 'on' : ''}">${f}<small class="${f !== '전체' && 남 > 0 && t.급한 === f ? 'warn' : ''}">${f === '전체' ? 남은선수(G).length + '명' : 남 > 0 ? (t.급한 === f ? '급함 ' : '빈자리 ') + 남 : t.수[f] ? '채움' : '없음'}</small></button>`; }).join('')}</div>
-  <div class="row"><button data-a="보기" data-v="능력" aria-pressed="${보기 === '능력'}" class="${보기 === '능력' ? 'on' : ''}">능력</button><button data-a="보기" data-v="기록" aria-pressed="${보기 === '기록'}" class="${보기 === '기록' ? 'on' : ''}">기록</button><span class="gap"></span>${['조사함','별표'].map(f => `<button data-a="모음" data-v="${f}" aria-pressed="${f === 모음}" class="${f === 모음 ? 'on' : ''}">${f}</button>`).join('')}</div>`;
+  return `<div class="seats" role="group" aria-label="포지션 고르기">${['전체', ...묶음들].map(f => { const t = G.팀자리[0], 남 = f === '전체' ? 0 : t.수[f] - 뽑은수(G, 0, f); return `<button data-a="필터" data-v="${f}" aria-pressed="${f === 필터}" class="${f === 필터 ? 'on' : ''}">${f}<small class="${f !== '전체' && 남 > 0 && t.급한 === f ? 'warn' : ''}">${f === '전체' ? 남은선수(G).length + '명' : 남 > 0 ? (t.급한 === f ? '급함' : '필요') : '충분'}</small></button>`; }).join('')}</div>
+  ${폰() ? 폰정렬() : `<div class="row"><button data-a="보기" data-v="능력" aria-pressed="${보기 === '능력'}" class="${보기 === '능력' ? 'on' : ''}">능력</button><button data-a="보기" data-v="기록" aria-pressed="${보기 === '기록'}" class="${보기 === '기록' ? 'on' : ''}">기록</button><span class="gap"></span>${['조사함','별표'].map(f => `<button data-a="모음" data-v="${f}" aria-pressed="${f === 모음}" class="${f === 모음 ? 'on' : ''}">${f}</button>`).join('')}</div>`}`;
+}
+const 빈안내 = () => `<p class="wrap txt">${모음 === '별표' ? '별표한 선수가 없습니다. ☆를 누르면 모입니다.' : 모음 ? '조사한 선수가 없습니다.' : '해당하는 선수가 없습니다.'}</p>`;
+// 휴대폰: 표 대신 한 줄에 한 명씩. 옆으로 밀지 않아도 핵심이 보인다
+const 정렬목록 = 룸 => [['성적','성적 점수',-1],['fv','미래 가치',-1],...(룸 ? [['확률','남을 확률',1]] : []),['나이','어린 순',1],...(필터 === '전체' ? [] : [...기록표[필터 === '투수' ? '투' : '야'], ...측정표[필터 === '투수' ? '투' : '야']].filter(x => x[0] !== '차').map(x => [x[0], x[1], x[3] < 0 ? 1 : -1]))];
+const 폰정렬 = () => `<div class="row"><label class="sel"><span class="lab">정렬</span><select data-sort>${정렬목록(화면 === '드래프트').map(([k, t, d]) => `<option value="${k}|${d}" ${정렬.k === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><span class="gap"></span>${['조사함','별표'].map(f => `<button data-a="모음" data-v="${f}" aria-pressed="${f === 모음}" class="${f === 모음 ? 'on' : ''}">${f}</button>`).join('')}</div>`;
+function 폰목록(l, 룸){
+  const 이름표 = t => [...기록표[t], ...측정표[t]];
+  return `<div class="plist">${l.map(p => { const e = 지금추정(p), t = 종(p), s = 성적점수(p), 키 = p.투수 ? ['ERA','FIP','구속'] : ['AVG','wRC','타구'], 짧 = { ERA: 'ERA', FIP: 'FIP', 구속: '구속', AVG: '타율', wRC: 'wRC+', 타구: '타구' };
+    const 정 = 이름표(t).find(x => x[0] === 정렬.k), 앞 = 정 && !키.includes(정[0]) ? `<b>${정[1].replace(/^[가-힣]+율 /, '')} ${값글(p, 정[0], 정[2])}</b>` : '';
+    const 조각 = p.기록.표본부족 ? `<span class="na">표본 부족</span> <span>${p.투수 ? '구속 ' + F.km(p.기록.구속) : '타구 ' + F.km(p.기록.타구)}</span>` : 키.slice(앞 ? 1 : 0).map(k => { const x = 이름표(t).find(y => y[0] === k), 값 = `${짧[k]} ${값글(p, k, x[2])}`; return 정렬.k === k ? `<b>${값}</b>` : `<span>${값}</span>`; }), 줄 = Array.isArray(조각) ? 조각.slice(0, 앞 ? 1 : 2).join('') : 조각;
+    return `<div class="pr ${룸 && 후보 === p.id ? 'on' : ''}" data-a="${룸 ? '줄' : '리포트'}" data-v="${p.id}"><button class="pf" data-a="리포트" data-v="${p.id}" aria-label="${p.이름} 리포트">${얼굴(p, { 크기: 58 })}</button>
+    <div class="pm"><div><button class="link" data-a="리포트" data-v="${p.id}">${p.이름}</button> <span class="lab">${자리짧게(p)} · ${정렬.k === '나이' ? p.나이.toFixed(1) + '세' : s === null ? '표본 부족' : '성적 ' + s}</span></div><div class="ps num">${앞}${줄}</div><div class="lab">${[룸 && 확률 ? `남을 확률 ${Math.round(확률.get(p.id) * 100)}%` : Array.isArray(조각) ? 조각[조각.length - 1] : '', p.조사 ? `조사 ${p.조사}회` : '', p.메모 ? '메모' : ''].filter(Boolean).join(' · ')}</div></div>
+    <div class="pv"><span class="num">${e.fv}</span>${오차글(e.fv오차, 10)}${GradeBand(null, e.fv, e.fv오차)}</div>${별버튼(p)}</div>`; }).join('')}</div>${l.length ? '' : 빈안내()}`;
 }
 function 선수표(l, 드래프트){
+  if(폰()) return 폰목록(l, 드래프트);
   const 종류 = 필터 === '전체' ? null : 필터 === '투수' ? '투' : '야', 기 = 보기 === '기록';
   const 열 = 기 ? (종류 ? [...기록표[종류], ...측정표[종류]].map(([k, t, f, 방]) => [k, t, p => `<td>${값글(p, k, f)}</td>`, 방 < 0 ? 1 : -1]) : [['키','키',p => `<td>${p.기록.키}cm</td>`],['몸무게','몸무게',p => `<td>${p.기록.몸무게}kg</td>`]])
     : 종류 ? 능력이름[종류].map((k, i) => ['t' + i, k, p => { const e = 지금추정(p); return GradeCell(e.현재[i], e.미래[i]); }]) : [];
   const 앞 = 머리('이름','이름','l',1) + 머리('위치','위치','l',1), 공 = [['성적','성적 점수'],['나이','나이',1],...(기 ? [['상대','상대 수준']] : [])];
-  return `<div class="box" data-scroll="${드래프트 ? '룸' : '보드'}" tabindex="0" aria-label="선수 표"><table class="grid"><thead><tr>${앞}${드래프트 ? 머리('확률','남을 확률','',1) : ''}${공.map(([k, t, d]) => 머리(k, t, '', d || -1)).join('')}${열.map(([k, t, , d]) => 머리(k, t, 기 ? '' : 'c', d || -1)).join('')}${기 ? '' : 머리('fv','미래 가치') + 머리('오차','오차 띠','l',1)}${머리('조사','조사')}${머리('예상','예상 순번','',1)}${드래프트 ? '' : 머리('메모','메모','l',1)}</tr></thead><tbody>
+  return `<div class="box" data-scroll="${드래프트 ? '룸' : '보드'}" tabindex="0" aria-label="선수 표"><table class="grid"><thead><tr>${앞}${드래프트 ? 머리('확률','남을 확률','',1) : ''}${공.map(([k, t, d]) => 머리(k, t, '', d || -1)).join('')}${열.map(([k, t, , d]) => 머리(k, t, 기 ? '' : 'c', d || -1)).join('')}${기 ? '' : 머리('fv','미래 가치') + 머리('오차','오차 띠','l',1)}${머리('조사','조사')}${드래프트 ? '' : 머리('메모','메모','l',1)}</tr></thead><tbody>
   ${l.map(p => { const e = 지금추정(p), s = 성적점수(p), on = 드래프트 ? 후보 === p.id : 고른.includes(p.id), q = 확률 && 확률.get(p.id);
-    return `<tr data-a="줄" data-v="${p.id}" class="${on ? 'on' : ''}">${이름칸(p)}${드래프트 ? `<td>${확률 ? Math.round(q * 100) + '%' : '<span class="na">마지막 차례</span>'}</td>` : ''}<td>${s === null ? '<span class="na">표본 부족</span>' : s}</td><td>${p.나이.toFixed(1)}</td>${기 ? `<td>${p.상대}</td>` : ''}${열.map(c => c[2](p)).join('')}${기 ? '' : `<td>${e.fv}</td><td class="l"><span style="display:flex;gap:8px;align-items:center">${GradeBand(null, e.fv, e.fv오차)}${오차글(e.fv오차, 10)}</span></td>`}<td>${p.조사}/3</td><td>${p.예상}</td>${드래프트 ? '' : `<td class="l k">${esc(p.메모.slice(0, 14))}</td>`}</tr>`; }).join('')}</tbody></table></div>${l.length ? '' : `<p class="wrap txt">${모음 === '별표' ? '별표한 선수가 없습니다. 이름 앞의 ☆를 누르면 모입니다.' : 모음 ? '조사한 선수가 없습니다.' : '해당하는 선수가 없습니다.'}</p>`}`;
+    return `<tr data-a="줄" data-v="${p.id}" class="${on ? 'on' : ''}">${이름칸(p)}${드래프트 ? `<td>${확률 ? Math.round(q * 100) + '%' : '<span class="na">마지막 차례</span>'}</td>` : ''}<td>${s === null ? '<span class="na">표본 부족</span>' : s}</td><td>${p.나이.toFixed(1)}</td>${기 ? `<td>${p.상대}</td>` : ''}${열.map(c => c[2](p)).join('')}${기 ? '' : `<td>${e.fv}</td><td class="l"><span style="display:flex;gap:8px;align-items:center">${GradeBand(null, e.fv, e.fv오차)}${오차글(e.fv오차, 10)}</span></td>`}<td>${p.조사}/3</td>${드래프트 ? '' : `<td class="l k">${esc(p.메모.slice(0, 14))}</td>`}</tr>`; }).join('')}</tbody></table></div>${l.length ? '' : 빈안내()}`;
 }
 function 비교표(){
-  const l = 고른.map(i => G.선수[i]).filter(p => p.팀 === null); if(!l.length) return '<p class="txt" style="margin-top:10px">표에서 줄을 누르면 아래에서 최대 4명까지 비교합니다. 이름을 누르면 리포트로 갑니다.</p>';
+  const l = 고른.map(i => G.선수[i]).filter(p => p.팀 === null); if(!l.length) return 폰() ? '' : '<p class="txt" style="margin-top:10px">표에서 줄을 누르면 아래에서 최대 4명까지 비교합니다. 이름을 누르면 리포트로 갑니다.</p>';
   const 같음 = l.every(p => p.투수 === l[0].투수), 행 = (t, f) => `<tr><td class="l k">${t}</td>${l.map(p => `<td class="c">${f(p)}</td>`).join('')}</tr>`;
   const t = 종(l[0]);
-  return `<section class="sec" style="margin-top:14px"><div class="head"><h3>비교 ${l.length}명</h3><button data-a="비교지움">비교 비우기</button></div><div class="box" data-scroll="비교"><table><thead><tr><th class="l">항목</th>${l.map(p => `<th class="c"><button class="link" data-a="리포트" data-v="${p.id}">${p.이름} (${자리짧게(p)})</button></th>`).join('')}</tr></thead><tbody>
+  return `<section class="sec" style="margin-top:14px"><div class="head"><h3>비교 ${l.length}명</h3><button data-a="비교지움">비교 비우기</button></div><div class="box" data-scroll="비교"><table><thead><tr><th class="l">항목</th>${l.map(p => `<th class="c">${얼굴(p, { 크기: 48 })}<br><button class="link" data-a="리포트" data-v="${p.id}">${p.이름} (${자리짧게(p)})</button></th>`).join('')}</tr></thead><tbody>
   ${행('미래 가치', p => { const e = 지금추정(p); return `${e.fv} ±${e.fv오차}`; })}${행('오차 띠', p => { const e = 지금추정(p); return `<span style="display:inline-block">${GradeBand(null, e.fv, e.fv오차)}</span>`; })}
   ${같음 ? 능력이름[t].map((k, i) => 행(k, p => { const e = 지금추정(p); return `<span class="gc o" style="--c:${등급색(e.현재[i])}">${e.현재[i]}</span> <span class="gc" style="--c:${등급색(e.미래[i])}">${e.미래[i]}</span>`; })).join('') + [...기록표[t], ...측정표[t]].map(([k, n, f]) => 행(n, p => 값글(p, k, f))).join('') : ''}
-  ${행('나이', p => p.나이.toFixed(1))}${행('상대 수준', p => p.상대)}${행('예상 순번', p => p.예상)}</tbody></table></div>${같음 ? '' : '<p class="lab">투수끼리, 야수끼리 고르면 세부 능력과 기록도 비교합니다.</p>'}</section>`;
+  ${행('나이', p => p.나이.toFixed(1))}${행('상대 수준', p => p.상대)}</tbody></table></div>${같음 ? '' : '<p class="lab">투수끼리, 야수끼리 고르면 세부 능력과 기록도 비교합니다.</p>'}</section>`;
 }
-const 보드도움 = () => `<details><summary>표 읽는 법</summary><p class="txt">능력은 20-80 척도입니다. 50이 1군 주전 평균, 40이 백업, 60이 올스타급입니다. 작은 숫자가 현재, 큰 숫자가 미래입니다. 모두 우리 스카우트의 추정이고, 오차 띠 안에 진짜 값이 있을 확률이 약 80%입니다.</p><p class="txt">성적 점수는 눈에 보이는 기록만으로 매깁니다. 운, 나이, 상대 수준은 걸러 주지 않습니다. 상대 수준은 100이 평균이고 낮으면 기록이 부풀려졌을 수 있습니다.</p><p class="txt">급한 자리를 채운 선수는 결산 점수가 ${설정.빈자리.급한자리배수}배, 빈자리보다 많이 뽑은 선수는 ${설정.빈자리.넘친선수배수}배입니다. ${필터 === '전체' ? '세부 능력과 세이버 기록은 투수, 포수, 내야, 외야를 고르면 나옵니다.' : ''}</p></details>`;
-function 보드화면(){ return `${상단('유망주 보드')}<main class="wrap board">${필터줄()}${필터 === '전체' ? '<p class="lab" style="margin-bottom:6px">포지션을 고르면 세부 능력과 세이버 기록이 열립니다.</p>' : ''}${선수표(명단())}${비교표()}${보드도움()}</main>`; }
+const 보드도움 = () => `<details><summary>표 읽는 법</summary><p class="txt">능력은 20-80 척도입니다. 50이 1군 주전 평균, 40이 백업, 60이 올스타급입니다. 작은 숫자가 현재, 큰 숫자가 미래입니다. 모두 우리 스카우트의 추정이고, 오차 띠 안에 진짜 값이 있을 확률이 약 80%입니다.</p><p class="txt">성적 점수는 눈에 보이는 기록만으로 매깁니다. 운, 나이, 상대 수준은 걸러 주지 않습니다. 상대 수준은 100이 평균이고 낮으면 기록이 부풀려졌을 수 있습니다.</p><p class="txt">포지션 아래에 우리 팀 사정이 나옵니다. ‘급함’을 채우면 그 선수의 결산 점수가 ${설정.빈자리.급한자리배수}배, ‘충분’한 자리를 더 뽑으면 ${설정.빈자리.넘친선수배수}배입니다. 뽑을 때마다 바뀝니다.</p></details>`;
+function 보드화면(){ return `${상단('유망주 보드')}<main class="wrap board">${필터줄()}${필터 === '전체' && !폰() ? '<p class="lab" style="margin-bottom:6px">포지션을 고르면 세부 능력과 세이버 기록이 열립니다.</p>' : ''}${폰() ? 비교표() : ''}${선수표(명단())}${폰() ? '' : 비교표()}${보드도움()}</main>`; }
 
 /* ---------- 선수 리포트 ---------- */
 function 기록줄(p, 표){
@@ -757,35 +859,48 @@ function 조사버튼(p){
 function 리포트화면(){
   const l = 명단(), p = G.선수[보는선수], e = 지금추정(p), t = 종(p), r = p.기록, 본의견 = p.의견.slice(0, 2 + Math.max(0, p.조사 - 1));
   const 잠김 = n => `<p class="lock">미측정. ‘${조사이름[n]}’에서 확인할 수 있습니다.</p>`;
-  return `${상단('선수 리포트')}<div class="report ${서랍 ? 'open' : ''}">${서랍 ? '<button class="shade only-s" data-a="서랍" aria-label="목록 닫기"></button>' : ''}
-  <aside class="list" data-scroll="목록" aria-label="선수 목록"><div class="lh"><b>${필터}${모음 ? ' · ' + 모음 : ''} ${l.length}명</b><button class="only-s" data-a="서랍">닫기</button></div>${l.map(q => `<button class="li ${q === p ? 'on' : ''}" data-a="리포트" data-v="${q.id}"><span>${q.별 ? '★ ' : ''}${q.이름}</span><span class="lab">${자리짧게(q)}</span><span class="num">${지금추정(q).fv}<span class="lab"> ±${지금추정(q).fv오차}</span></span></button>`).join('')}</aside>
-  <main class="mid"><section class="sec"><div class="head"><div><p class="lab">${p.학교} · ${p.팀 === null ? 자리표시(p) : 구단들[p.팀] + ' 지명'}</p><h1 class="big-name">${p.이름}</h1><p>${p.자리}, ${p.유형} ${별버튼(p)}</p></div><div><p class="lab">미래 가치 (추정)</p><span class="fv">${e.fv}</span> ${오차글(e.fv오차, 10)}</div></div>
+  return `${상단('선수 리포트')}<div class="report ${서랍 ? 'open' : ''} tab${['요약','기록','의견'].indexOf(탭)}">${서랍 ? '<button class="shade only-s" data-a="서랍" aria-label="목록 닫기"></button>' : ''}
+  <aside class="list" data-scroll="목록" aria-label="선수 목록"><div class="lh"><b>${필터}${모음 ? ' · ' + 모음 : ''} ${l.length}명</b><button class="only-s" data-a="서랍">닫기</button></div>${l.map(q => `<button class="li ${q === p ? 'on' : ''}" data-a="리포트" data-v="${q.id}">${얼굴(q, { 크기: 32 })}<span>${q.별 ? '★ ' : ''}${q.이름}</span><span class="lab">${자리짧게(q)}</span><span class="num">${지금추정(q).fv}<span class="lab"> ±${지금추정(q).fv오차}</span></span></button>`).join('')}</aside>
+  <main class="mid"><section class="sec"><div class="who2">${얼굴(p, { 크기: 104 })}<div><p class="lab">${p.학교} · ${p.팀 === null ? 자리표시(p) : 구단들[p.팀] + ' 지명'}</p><h1 class="big-name">${p.이름}</h1><p>${p.자리}, ${p.유형}</p></div><div class="fvbox"><p class="lab">미래 가치 (추정)</p><span class="fv">${e.fv}</span> ${오차글(e.fv오차, 10)}</div></div>
+   <div class="row" style="margin:10px 0 8px"><button data-a="별" data-v="${p.id}" aria-pressed="${p.별}" class="${p.별 ? 'on' : ''}">${p.별 ? '★ 별표함' : '☆ 별표'}</button>${p.팀 === null ? `<button data-a="비교담기" data-v="${p.id}" aria-pressed="${고른.includes(p.id)}" class="${고른.includes(p.id) ? 'on' : ''}">${고른.includes(p.id) ? '비교에서 빼기' : '비교에 담기'}</button>` : ''}</div>
    ${GradeBand(null, e.fv, e.fv오차, { big: true, key: p.id + 'fv' })}<div class="scale"><span>20</span><span>30</span><span>40 백업</span><span>50 주전</span><span>60</span><span>70</span><span>80</span></div>
-   <div class="facts">${[['나이', p.나이.toFixed(1) + '세'],['키', r.키 + 'cm'],['몸무게', r.몸무게 + 'kg'],['상대 수준', p.상대],['예상 순번', p.예상 + '위'],['성적 점수', 성적점수(p) === null ? '표본 부족' : 성적점수(p)]].map(([a, b]) => `<span><span class="lab">${a}</span> <span class="num">${b}</span></span>`).join('')}</div></section>
-  <section class="sec"><h3>능력 평가</h3>${능력평가(p, e)}<p class="lab" style="margin-top:6px">빗금 안에 진짜 값이 있을 확률이 약 80%입니다. 빈 원은 현재, 막대는 미래입니다.</p></section>
-  <section class="sec"><h3>고교 기록</h3>${기록줄(p, 기록표[t])}<p class="lab" style="margin-top:6px">항목 이름을 누르면 설명이 나옵니다. ${r.표본부족 ? `<span class="warn">${p.투수 ? '20이닝' : '45타석'}이 안 돼 비율 기록을 낼 수 없습니다.</span>` : ''}</p></section>
-  <section class="sec"><h3>실측</h3>${기록줄(p, 측정표[t])}<h3 style="margin-top:16px">트래킹</h3>${p.조사 >= 1 ? 기록줄(p, 트래킹표[t]) : 잠김(0)}</section></main>
-  <aside class="side"><section class="sec"><h3>${p.투수 ? '직구 구속' : '타구 속도'} 추이 (km/h)</h3>${추이그림(p)}</section>
-  <section class="sec"><h3>엇갈리는 스카우트 의견</h3>${본의견.map(o => `<div class="op"><b>${G.스카우트[o.누구].이름}</b><span class="lab">미래 가치 <span class="gc" style="--c:${등급색(o.fv)}">${o.fv}</span></span><p class="txt">${o.글}</p></div>`).join('')}<p class="lab" style="margin-top:6px">후하게 보는 사람도, 짜게 보는 사람도 있습니다. 누가 그런지는 판마다 다릅니다.</p></section>
-  <section class="sec"><h3>위기 상황과 멘탈</h3>${p.조사 >= 2 ? `<p>${p.투수 ? '주자가 있을 때 피OPS' : '득점권 OPS'} <span class="num">${타율글OPS(r.위기OPS)}</span> <span class="lab">전체 ${타율글OPS(r.전체OPS)}</span></p><p class="txt">${p.성격메모.멘탈}</p>` : 잠김(1)}</section>
-  <section class="sec"><h3>몸 상태와 성장</h3>${p.조사 >= 3 ? `<p>3년 동안 부상으로 쉰 날 <span class="num">${r.결장}일</span></p><p class="txt">${p.성격메모.내구성}</p><p style="margin-top:8px">6주 훈련 뒤 ${p.투수 ? '구속' : '타구 속도'} 변화 <span class="num">${F.s1(r.훈련)}km</span></p><p class="txt">${p.성격메모.성장속도}</p>` : 잠김(2)}</section>
-  <section class="sec"><h3>아직 모르는 것</h3>${p.조사 >= 3 ? '<p class="txt">남은 조사가 없습니다.</p>' : `<ul>${조사설명.slice(p.조사).map(([a, f], i) => `<li class="op"><b>${a}</b><span class="num">${설정.기본.조사비용[p.조사 + i]}점</span><p class="lab">${f(p)}</p></li>`).join('')}</ul><p class="lab" style="margin-top:6px">위에서부터 순서대로 열립니다. 조사할 때마다 능력 평가의 오차도 줄어듭니다.</p>`}</section>
-  <section class="sec"><h3><label for="memo">내 메모</label></h3><textarea id="memo" data-memo="${p.id}" maxlength="200" placeholder="예: FIP가 훨씬 좋다. 3라운드에 남으면 뽑는다">${esc(p.메모)}</textarea></section></aside></div>
-  <div class="foot"><button class="only-s" style="flex:0 0 auto" data-a="서랍">목록</button>${조사버튼(p)}${G.단계 === '지명' && p.팀 === null && 차례팀(G) === 0 ? `<button data-a="후보로" data-v="${p.id}">지명 후보로 올리기</button>` : ''}</div>`;
+   <div class="tabs only-s" role="tablist">${['요약','기록','의견'].map(x => `<button role="tab" aria-selected="${탭 === x}" data-a="탭" data-v="${x}">${x}${새자료 && 새자료.id === p.id && 새자료.탭.includes(x) ? ' <span class="warn">새 자료</span>' : ''}</button>`).join('')}</div>
+   <div class="facts t0">${[['나이', p.나이.toFixed(1) + '세'],['키', r.키 + 'cm'],['몸무게', r.몸무게 + 'kg'],['상대 수준', p.상대],['성적 점수', 성적점수(p) === null ? '표본 부족' : 성적점수(p)]].map(([a, b]) => `<span><span class="lab">${a}</span> <span class="num">${b}</span></span>`).join('')}</div></section>
+  <section class="sec t0"><h3>돋보이는 기록</h3>${돋보임(p)}</section>
+  <section class="sec t0"><h3>능력 평가</h3>${능력평가(p, e)}<p class="lab" style="margin-top:6px">빗금 안에 진짜 값이 있을 확률이 약 80%입니다. 빈 원은 현재, 막대는 미래입니다.</p></section>
+  <section class="sec t1"><h3>고교 기록</h3>${기록줄(p, 기록표[t])}<p class="lab" style="margin-top:6px">항목 이름을 누르면 설명이 나옵니다. ${r.표본부족 ? `<span class="warn">${p.투수 ? '20이닝' : '45타석'}이 안 돼 비율 기록을 낼 수 없습니다.</span>` : ''}</p></section>
+  <section class="sec t1"><h3>실측</h3>${기록줄(p, 측정표[t])}<h3 style="margin-top:16px">트래킹</h3>${p.조사 >= 1 ? 기록줄(p, 트래킹표[t]) : 잠김(0)}</section></main>
+  <aside class="side"><section class="sec t1"><h3>${p.투수 ? '직구 구속' : '타구 속도'} 추이 (km/h)</h3>${추이그림(p)}</section>
+  <section class="sec t2"><h3>엇갈리는 스카우트 의견</h3>${본의견.map(o => `<div class="op"><b>${G.스카우트[o.누구].이름}</b><span class="lab">미래 가치 <span class="gc" style="--c:${등급색(o.fv)}">${o.fv}</span></span><p class="txt">${o.글}</p></div>`).join('')}<p class="lab" style="margin-top:6px">후하게 보는 사람도, 짜게 보는 사람도 있습니다. 누가 그런지는 판마다 다릅니다.</p></section>
+  <section class="sec t2"><h3>위기 상황과 멘탈</h3>${p.조사 >= 2 ? `<p>${p.투수 ? '주자가 있을 때 피OPS' : '득점권 OPS'} <span class="num">${타율글OPS(r.위기OPS)}</span> <span class="lab">전체 ${타율글OPS(r.전체OPS)}</span></p><p class="txt">${p.성격메모.멘탈}</p>` : 잠김(1)}</section>
+  <section class="sec t2"><h3>몸 상태와 성장</h3>${p.조사 >= 3 ? `<p>3년 동안 부상으로 쉰 날 <span class="num">${r.결장}일</span></p><p class="txt">${p.성격메모.내구성}</p><p style="margin-top:8px">6주 훈련 뒤 ${p.투수 ? '구속' : '타구 속도'} 변화 <span class="num">${F.s1(r.훈련)}km</span></p><p class="txt">${p.성격메모.성장속도}</p>` : 잠김(2)}</section>
+  <section class="sec t0"><h3>아직 모르는 것</h3>${p.조사 >= 3 ? '<p class="txt">남은 조사가 없습니다.</p>' : `<ul>${조사설명.slice(p.조사).map(([a, f], i) => `<li class="op"><b>${a}</b><span class="num">${설정.기본.조사비용[p.조사 + i]}점</span><p class="lab">${f(p)}</p></li>`).join('')}</ul><p class="lab" style="margin-top:6px">위에서부터 순서대로 열립니다. 조사할 때마다 능력 평가의 오차도 줄어듭니다.</p>`}</section>
+  <section class="sec t2"><h3><label for="memo">내 메모</label></h3><textarea id="memo" data-memo="${p.id}" maxlength="200" placeholder="예: FIP가 훨씬 좋다. 3라운드에 남으면 뽑는다">${esc(p.메모)}</textarea></section></aside></div>
+  <div class="foot"><button class="only-s side1" data-a="서랍">목록</button>${조사버튼(p)}${G.단계 === '지명' && p.팀 === null && 차례팀(G) === 0 ? `<button data-a="후보로" data-v="${p.id}">지명 후보로 올리기</button>` : ''}${(() => { const i = l.indexOf(p), n = l[(i + 1) % l.length]; return n && n !== p ? `<button class="only-s side1" data-a="리포트" data-v="${n.id}" aria-label="다음 선수 ${n.이름}">다음 ›</button>` : ''; })()}</div>`;
+}
+// 명단 안에서 순위가 가장 높은 기록과 낮은 기록을 골라 준다. 좋고 나쁨의 이유는 플레이어가 판단한다
+function 돋보임(p){
+  const 표 = [...기록표[종(p)], ...측정표[종(p)], ...(p.조사 >= 1 ? 트래킹표[종(p)] : [])].filter(x => x[3]), 동료 = G.선수.filter(q => q.투수 === p.투수);
+  const 순 = 표.map(([k, t, f, 방]) => { const v = 기록값(p, k), l = 동료.map(q => 기록값(q, k)).filter(x => x !== null); return v === null ? null : { t, 글: 값글(p, k, f), 순위: 1 + l.filter(x => (x - v) * 방 > 0).length, 수: l.length }; }).filter(Boolean).sort((a, b) => a.순위 / a.수 - b.순위 / b.수);
+  const 칸 = (제목, a) => `<div><p class="lab">${제목}</p>${a.map(x => `<p class="hl"><span>${x.t}</span><span class="num">${x.글} <span class="lab">${x.순위}위/${x.수}</span></span></p>`).join('')}</div>`;
+  return `<div class="hls">${칸('순위가 높은 기록', 순.slice(0, 3))}${칸('순위가 낮은 기록', 순.slice(3).slice(-3).reverse())}</div>${p.기록.표본부족 ? '<p class="warn" style="margin-top:6px">표본이 부족해 비율 기록은 빠졌습니다.</p>' : ''}`;
 }
 const 타율글OPS = v => v >= 1 ? v.toFixed(3) : 타율글(v);
 
 /* ---------- 드래프트 룸 ---------- */
 function 드래프트화면(){
   const 내 = G.순서.indexOf(0) + 1;
-  if(G.단계 === '조사') return `${상단('드래프트 룸')}<main class="wrap"><h2>드래프트를 시작할까요?</h2><p class="txt" style="margin:8px 0 14px">우리는 매 라운드 ${내}번째로 뽑습니다. 시작하면 더는 조사할 수 없습니다. 남은 조사 포인트는 <b class="num">${G.포인트}점</b>입니다.</p><div class="box"><table><thead><tr><th class="l">순서</th><th class="l">구단</th></tr></thead><tbody>${G.순서.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]}</td></tr>`).join('')}</tbody></table></div></main><div class="foot"><button class="main" data-a="드래프트">${확인중 === '장' ? `${G.포인트}점이 남았습니다. 그래도 시작` : '드래프트 시작'}</button></div>`;
+  if(G.단계 === '조사') return `${상단('드래프트 룸')}<main class="wrap"><h2>드래프트를 시작할까요?</h2><p class="txt" style="margin:8px 0 14px">우리는 매 라운드 ${내}번째로 뽑습니다. 시작하면 더는 조사할 수 없습니다. 남은 조사 포인트는 <b class="num">${G.포인트}점</b>입니다.</p><div class="box"><table><thead><tr><th class="l">순서</th><th class="l">구단</th></tr></thead><tbody>${G.순서.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]} <span class="lab">작년 ${10 - i}위</span></td></tr>`).join('')}</tbody></table></div></main><div class="foot"><button class="main" data-a="드래프트">${확인중 === '장' ? `${G.포인트}점이 남았습니다. 그래도 시작` : '드래프트 시작'}</button></div>`;
   const 끝 = G.지명.length >= 총지명();
   const 판 = `<div class="box" data-scroll="지명판"><table class="line"><thead><tr><th>라운드</th>${G.순서.map(t => `<th class="${t === 0 ? 'cur' : ''}" style="padding:0 8px">${구단들[t].split(' ')[0]}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: 설정.기본.라운드수 }, (_, r) => `<tr><td>${r + 1}</td>${G.순서.map((t, i) => { const id = G.지명[r * 10 + i], p = id === undefined ? null : G.선수[id]; return `<td class="${t === 0 ? 'cur' : ''}" style="padding:0 8px;white-space:nowrap">${p ? `${p.별 && t !== 0 ? '★' : ''}${p.이름} <span class="lab">${p.투수 ? '투' : 자리짧게(p)}</span>` : r * 10 + i === G.지명.length ? '<span class="warn">지금</span>' : '<span class="na">–</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
-  if(끝) return `${상단('드래프트 룸')}<main class="wrap"><h2>지명이 끝났습니다</h2><p class="txt" style="margin:6px 0 12px">이제 10년을 기다립니다.</p>${판}</main><div class="foot"><button class="main" data-a="시즌시작">10시즌 시작</button></div>`;
+  const 띠줄 = (a, 줄바꿈) => `<div class="strip ${줄바꿈 ? 'six' : ''}" data-scroll="방금">${a.map(p => `<div class="${p.팀 === 0 ? 'me' : ''}">${얼굴(p, { 크기: 56, 프로: true })}<b>${p.별 && p.팀 !== 0 ? '★' : ''}${p.이름}</b><span class="lab">${p.순번}. ${구단들[p.팀].split(' ')[0]}</span><span class="lab">${자리짧게(p)}</span></div>`).join('')}</div>`;
+  const 접은판 = `<details ${폰() ? '' : 'open'}><summary>전체 지명판</summary>${판}</details>`;
+  if(끝) return `${상단('드래프트 룸')}<main class="wrap"><h2>지명이 끝났습니다</h2><p class="txt" style="margin:6px 0 12px">우리가 뽑은 여섯 명입니다. 이제 10년을 기다립니다.</p>${띠줄(내선수들(), true)}${접은판}</main><div class="foot"><button class="main" data-a="시즌시작">10시즌 시작</button></div>`;
   if(확률때 !== G.지명.length){ 확률 = 남을확률(G); 확률때 = G.지명.length; }
+  const 방금 = []; for(let i = G.지명.length - 1; i >= 0 && 방금.length < 10; i--){ const p = G.선수[G.지명[i]]; 방금.unshift(p); if(p.팀 === 0) break; }
   const c = 후보 !== null && G.선수[후보].팀 === null ? G.선수[후보] : null;
-  return `${상단('드래프트 룸')}<main class="wrap board"><div class="head" style="margin-bottom:10px"><h2>${라운드(G)}라운드, 우리 차례입니다</h2><span class="lab">매 라운드 ${내}번째 지명</span></div>${판}<div style="height:14px"></div>${필터줄()}${선수표(명단(), true)}<p class="lab" style="margin-top:6px">남을 확률은 공개된 예상 순번으로 어림한 값입니다. 줄을 누르면 지명 후보가 됩니다.</p></main>
-  <div class="foot">${c ? `<div class="who"><b>${c.이름}</b> <span class="lab">${자리짧게(c)} · ${자리표시(c)}</span><br><span class="num">${지금추정(c).fv} ±${지금추정(c).fv오차}</span>${확률 ? ` <span class="lab">다음 차례까지 남을 확률 ${Math.round(확률.get(c.id) * 100)}%</span>` : ''}</div><button class="main" data-a="지명" data-v="${c.id}">${확인중 === 'p' + c.id ? '한 번 더 누르면 확정' : '지명하기'}</button>` : '<button disabled>표에서 선수를 고르면 지명할 수 있습니다</button>'}</div>`;
+  return `${상단('드래프트 룸')}<main class="wrap board"><div class="head only-l" style="margin-bottom:10px"><h2>${라운드(G)}라운드, 우리 차례입니다</h2><span class="lab">매 라운드 ${내}번째 지명</span></div>${방금.length ? `<h3>방금 지명된 선수</h3>${띠줄(방금)}` : ''}${G.지명.length && !폰() ? 접은판 : ''}<div style="height:8px"></div>${필터줄()}${선수표(명단(), true)}<p class="lab" style="margin-top:6px">남을 확률은 다른 구단의 관심도로 어림한 값입니다. ${폰() ? '얼굴이나 이름을 누르면 리포트가 열립니다.' : '줄을 누르면 지명 후보가 됩니다.'}</p>${G.지명.length && 폰() ? 접은판 : ''}</main>
+  <div class="foot">${c ? `${얼굴(c, { 크기: 48 })}<div class="who"><b>${c.이름}</b> <span class="lab">${자리짧게(c)} · ${자리상태(G, 0, 묶음(c)) === '넘침' ? `<span class="warn">충분한 자리, 점수 ${설정.빈자리.넘친선수배수}배</span>` : 자리표시(c)}</span><br><span class="num">${지금추정(c).fv} ±${지금추정(c).fv오차}</span>${확률 ? ` <span class="lab">남을 확률 ${Math.round(확률.get(c.id) * 100)}%</span>` : ''}</div><button class="main" data-a="지명" data-v="${c.id}">${확인중 === 'p' + c.id ? '한 번 더 눌러 확정' : '지명하기'}</button>` : '<button disabled>선수를 고르면 지명할 수 있습니다</button>'}</div>`;
 }
 
 /* ---------- 10시즌 ---------- */
@@ -798,29 +913,31 @@ function 시즌화면(){
   for(const p of G.선수) if(p.팀 !== 0){ const s = p.시즌[y - 1]; if(s) for(const e of s.사건) if(중요도[e.k]) 소식.push({ p, e, v: 중요도[e.k] + (p.순번 <= 10 ? 2.5 : 0) + (p.거른라운드 ? 0.5 : 0) + (p.별 ? 1.5 : 0) }); }
   소식.sort((a, b) => b.v - a.v);
   const 내소식 = 내선수들().flatMap(p => (p.시즌[y - 1] ? p.시즌[y - 1].사건 : []).map(e => `<li><b>${조사(p.이름, '은/는')}</b> ${e.글}.</li>`));
-  return `${상단(`${y}년 차 시즌`)}<main class="wrap">${전광판({ 본: y, 버튼: true })}<div class="two"><section class="sec" style="border:0"><h3>${y}년 차 성적</h3><div class="box"><table><tbody>${내선수들().map(p => { const s = p.시즌[y - 1]; return `<tr><td class="l k"><b>${p.이름}</b></td><td class="l k">${s ? s.자리 : '–'}</td><td>${s ? 시즌성적(s) : '<span class="na">방출됨</span>'}</td></tr>`; }).join('')}</tbody></table></div><p class="lab" style="margin-top:6px">투수는 평균자책점, 야수는 타율이 먼저 나옵니다.</p>
+  return `${상단(`${y}년 차 시즌`)}<main class="wrap">${전광판({ 본: y, 버튼: true })}<div class="two"><section class="sec" style="border:0"><h3>${y}년 차 성적</h3><div class="box"><table class="tall"><tbody>${내선수들().map(p => { const s = p.시즌[y - 1]; return `<tr><td class="l k"><span class="nm">${해얼굴(p, s, 44)}<span style="margin-left:8px"><b>${p.이름}</b><br><span class="lab">${s ? s.자리 : '방출'}</span></span></span></td><td>${s ? 시즌성적(s) : '<span class="na">방출됨</span>'}</td></tr>`; }).join('')}</tbody></table></div><p class="lab" style="margin-top:6px">투수는 평균자책점, 야수는 타율이 먼저 나옵니다.</p>
   <h3 style="margin-top:16px">내 선수 소식</h3>${내소식.length ? `<ul class="news">${내소식.join('')}</ul>` : '<p class="txt">조용한 한 해였습니다.</p>'}</section>
-  <section class="sec" style="border:0"><h3>다른 구단 소식</h3>${소식.length ? `<ul class="news">${소식.slice(0, 4).map(({ p, e }) => `<li><b>${p.별 ? '★ ' : ''}${p.이름}</b> <span class="lab">${구단들[p.팀]}, ${Math.ceil(p.순번 / 10)}라운드</span><br>${e.글}.</li>`).join('')}</ul>` : '<p class="txt">큰 소식이 없습니다.</p>'}</section></div></main>
+  <section class="sec" style="border:0"><h3>다른 구단 소식</h3>${소식.length ? `<ul class="news">${소식.slice(0, 4).map(({ p, e }) => `<li class="nw">${해얼굴(p, p.시즌[y - 1], 40)}<div><b>${p.별 ? '★ ' : ''}${p.이름}</b> <span class="lab">${구단들[p.팀]}, ${Math.ceil(p.순번 / 10)}라운드</span><br>${e.글}.</div></li>`).join('')}</ul>` : '<p class="txt">큰 소식이 없습니다.</p>'}</section></div></main>
   <div class="foot">${G.본연차 < 10 ? `<button data-a="자동">${자동 ? '잠시 멈춤' : '자동으로 넘기기'}</button><button class="main" data-a="다음해">다음 해로</button>` : '<button class="main" data-a="결과">10년 결산 보기</button>'}</div>`;
 }
 
 /* ---------- 결과 ---------- */
 const 한마디 = { S: '이 드래프트는 오래 이야기될 겁니다.', A: '구단이 재계약 서류를 들고 왔습니다.', B: '눈이 좋다는 말을 들을 만합니다.', C: '본전은 했습니다.', D: '단장이 말없이 창밖을 봅니다.', F: '기록지를 처음부터 다시 읽어야 합니다.' };
-const 배수글 = (p, m) => m === 1 ? '' : ` × ${m} (${m > 1 ? '급한 자리' : '자리 없음'}) = ${Math.round(p.점수 * m * 10) / 10}점`;
+const 배수글 = (p, m) => m === 1 ? '' : ` × ${m} (${m > 1 ? '급한 자리' : '충분한 자리'}) = ${Math.round(p.점수 * m * 10) / 10}점`;
 const 숨김글 = p => `<div class="facts">${[['지명 때 실력','현재능력'],['잠재력','잠재력'],['멘탈','멘탈'],['내구성','내구성'],['성장 속도','성장속도']].map(([t, k]) => `<span><span class="lab">${t}</span> <span class="num">${Math.round(p.h[k])}</span></span>`).join('')}</div>`;
 const 정답띠 = p => { const e = 지금추정(p); return `<p class="lab" style="margin:10px 0 9px">미래 가치 추정 ${e.fv} ±${e.fv오차}, 실제 <b class="num" style="font-size:16px;color:var(--chalk)">${Math.round(p.진짜.fv)}</b></p>${GradeBand(null, e.fv, e.fv오차, { big: true, real: p.진짜.fv })}`; };
 function 결과화면(){
   const r = 등급매기기(G), m = 놓친스타(G);
   const 상세 = p => `<details><summary>능력 정답과 연도별 기록</summary>${능력평가(p, 지금추정(p), true)}<p class="lab" style="margin:6px 0 12px">위쪽 세모가 실제 미래 능력입니다.</p>${p.메모 ? `<p class="txt">내 메모: ${esc(p.메모)}</p>` : ''}<div class="box"><table><tbody>${p.시즌.map(s => `<tr><td class="l">${s.y}년</td><td class="l k" style="white-space:normal;padding:6px 8px">${시즌성적(s)}${s.사건.length ? `<br><span class="lab">${s.사건.map(e => e.글).join('. ')}.</span>` : ''}</td></tr>`).join('')}</tbody></table></div></details>`;
-  const 칸 = (p, 윗, 끝) => `<section class="sec"><div class="head"><h3 style="margin:0">${p.이름} <span class="lab">${p.자리}, ${p.유형}</span></h3><b>${결말이름[p.결말]}</b></div><p class="lab">${윗}</p><p>${통산글(p)}</p>${정답띠(p)}${숨김글(p)}${끝}</section>`;
-  return `${상단('10년 결산')}<main class="wrap"><div class="head" style="justify-content:flex-start;align-items:center;padding:8px 0 14px"><span class="grade" aria-label="스카우트 등급 ${r.등급}">${r.등급}</span><div><b>${한마디[r.등급]}</b><p class="txt">빈자리를 반영한 6명 합계 ${r.점수}점, 기대치 ${Math.round(r.기대)}점</p></div></div>${전광판({ 본: 0 })}
+  const 칸 = (p, 윗, 끝) => `<section class="sec"><div class="then">${얼굴(p, { 크기: 72 })}<span aria-hidden="true">›</span>${끝얼굴(p, 72)}<div><h3 style="margin:0">${p.이름}</h3><p class="lab">${p.자리}, ${p.유형}</p><b>${결말이름[p.결말]}</b></div></div><p class="lab" style="margin-top:8px">${윗}</p><p>${통산글(p)}</p>${정답띠(p)}${숨김글(p)}${끝}</section>`;
+  return `${상단('10년 결산')}<main class="wrap"><div class="head" style="justify-content:flex-start;align-items:center;flex-wrap:nowrap;padding:8px 0 14px"><span class="grade" aria-label="스카우트 등급 ${r.등급}">${r.등급}</span><div><b>${한마디[r.등급]}</b><p class="txt">빈자리를 반영한 6명 합계 ${r.점수}점, 기대치 ${Math.round(r.기대)}점</p></div></div>${전광판({ 본: 0 })}
   <div class="two"><div><h2 style="margin:22px 0 10px">내가 뽑은 6명</h2>${r.내것.map(p => 칸(p, `${Math.ceil(p.순번 / 10)}라운드, 전체 ${p.순번}순위 · 커리어 ${p.점수}점${배수글(p, r.배수.get(p))}`, 상세(p))).join('')}</div>
   <div><h2 style="margin:22px 0 10px">놓친 스타</h2>${m.length ? m.map(p => 칸(p, `${구단들[p.팀]}, ${Math.ceil(p.순번 / 10)}라운드 · 내가 처음 지나친 때 ${p.거른라운드}라운드`, 상세(p))).join('') : '<p class="txt">놓친 스타가 없습니다.</p>'}
   <section class="sec"><h3>스카우트들의 버릇</h3>${G.스카우트.map(q => `<div class="op"><b>${q.이름}</b><p class="txt">${성향설명[q.성향]}</p></div>`).join('')}</section>
   <section class="sec"><h3>결과 카드</h3><p class="lab" style="margin-bottom:8px">버튼이 안 되면 그림을 길게 눌러 저장하세요.</p><img class="cardimg" id="card" alt="스카우트 등급과 내 선수 6명의 결과 카드"></section></div></div></main>
   <div class="foot"><button data-a="새로">${확인중 === '새' ? '이 결과가 지워집니다. 새 판 시작' : '새 판 시작'}</button><button class="main" data-a="카드저장">카드 이미지 저장</button></div>`;
 }
-function 카드그리기(){
+const 그림으로 = svg => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+async function 카드그리기(){
+  const 얼굴들 = await Promise.all(내선수들().map(p => 그림으로(끝얼굴(p, 240))));
   const r = 등급매기기(G), m = 놓친스타(G), c = document.createElement('canvas'), W = 1080, H = 1500; c.width = W; c.height = H;
   const x = c.getContext('2d'), css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim(), 고 = v('--font-ko'), 숫 = v('--font-num');
   const 글 = (t, px, py, f, col = '--chalk', al = 'left', mw) => { x.font = f; x.fillStyle = v(col); x.textAlign = al; mw ? x.fillText(t, px, py, mw) : x.fillText(t, px, py); };
@@ -830,9 +947,9 @@ function 카드그리기(){
   글(한마디[r.등급], 60, 232, `700 34px ${고}`); 글(`합계 ${r.점수}점, 기대치 ${Math.round(r.기대)}점`, 60, 282, `500 30px ${고}`, '--chalk-2'); 글(r.등급, 1020, 262, `700 270px ${숫}`, '--chalk', 'right');
   선(330, 3, '--line-strong');
   r.내것.forEach((p, i) => { const y = 333 + i * 164;
-    글(`${Math.ceil(p.순번 / 10)}R`, 60, y + 62, `700 38px ${숫}`, '--chalk-3'); 글(p.이름, 140, y + 62, `900 44px ${고}`); 글(`${p.자리}, ${p.유형}`, 300, y + 60, `500 28px ${고}`, '--chalk-3'); 글(결말이름[p.결말], 1020, y + 62, `700 38px ${고}`, '--chalk', 'right');
-    글(통산글(p), 140, y + 108, `600 30px ${숫}`, '--chalk-2', 'left', 880);
-    for(let s = 0; s < 10; s++){ const q = p.시즌[s], bx = 140 + s * 89; x.fillStyle = v('--line-soft'); x.fillRect(bx, y + 122, 82, 28); if(q && q.역할){ x.fillStyle = v('--chalk'); x.fillRect(bx, y + 150 - q.역할 * 9.3, 82, q.역할 * 9.3); } }
+    글(`${Math.ceil(p.순번 / 10)}R`, 60, y + 62, `700 38px ${숫}`, '--chalk-3'); if(얼굴들[i]) x.drawImage(얼굴들[i], 120, y + 14, 134, 134); 글(p.이름, 276, y + 62, `900 44px ${고}`); 글(`${p.자리}, ${p.유형}`, 436, y + 60, `500 28px ${고}`, '--chalk-3'); 글(결말이름[p.결말], 1020, y + 62, `700 38px ${고}`, '--chalk', 'right');
+    글(통산글(p), 276, y + 108, `600 30px ${숫}`, '--chalk-2', 'left', 744);
+    for(let s = 0; s < 10; s++){ const q = p.시즌[s], bx = 276 + s * 75; x.fillStyle = v('--line-soft'); x.fillRect(bx, y + 122, 69, 28); if(q && q.역할){ x.fillStyle = v('--chalk'); x.fillRect(bx, y + 150 - q.역할 * 9.3, 69, q.역할 * 9.3); } }
     선(y + 162, 2, '--line'); });
   글(m.length ? '놓친 스타' : '놓친 스타 없음', 60, 1382, `700 32px ${고}`, '--chalk-3');
   if(m.length) 글(m.slice(0, 3).map(p => `${p.이름} (${Math.ceil(p.순번 / 10)}R)`).join(', ') + (m.length > 3 ? ` 외 ${m.length - 3}명` : ''), 60, 1430, `700 34px ${고}`, '--chalk', 'left', 960);
@@ -842,7 +959,7 @@ function 카드그리기(){
 function 카드붙이기(){
   const 넣기 = () => { const i = document.getElementById('card'); if(i && 카드주소) i.src = 카드주소; };
   if(카드주소) return 넣기();
-  Promise.all(['600 30px', '700 30px'].map(f => document.fonts.load(f + ' "Barlow Semi Condensed"'))).catch(() => {}).then(() => { if(G.단계 !== '결과') return; 카드주소 = 카드그리기().toDataURL('image/png'); 넣기(); });
+  Promise.all(['600 30px', '700 30px'].map(f => document.fonts.load(f + ' "Barlow Semi Condensed"'))).catch(() => {}).then(카드그리기).then(c => { if(G.단계 !== '결과') return; 카드주소 = c.toDataURL('image/png'); 넣기(); });
 }
 
 /* ---------- 버튼 처리 ---------- */
@@ -852,22 +969,26 @@ $app.addEventListener('click', e => {
   const a = b.dataset.a, v = b.dataset.v, 전 = 확인중; 확인중 = null; let 위 = false;
   if(a === '새로'){
     if(G && 전 !== '새'){ 확인중 = '새'; return 그리기(); }
-    G = 새게임((Math.random() * 4294967296) | 0); 화면 = '보드'; 필터 = '전체'; 보기 = '능력'; 모음 = ''; 정렬 = { k: '성적', d: -1 }; 고른 = []; 후보 = null; 확률때 = -1; 자동 = true; 보는해 = 1; 카드주소 = null; 위 = true;
+    G = 새게임((Math.random() * 4294967296) | 0); 화면 = '보드'; 탭 = '요약'; 새자료 = null; 굴리는중 = false; 필터 = '전체'; 보기 = '능력'; 모음 = ''; 정렬 = { k: '성적', d: -1 }; 고른 = []; 후보 = null; 확률때 = -1; 자동 = true; 보는해 = 1; 카드주소 = null; 위 = true;
     보는선수 = 명단()[0].id; for(const k in 스크롤) delete 스크롤[k]; for(const k in 띠기억) delete 띠기억[k]; for(const k in 쪽위치) delete 쪽위치[k];
-  } else if(a === '이어하기'){ 화면 = G.단계 === '지명' ? '드래프트' : '보드'; 보는해 = G.본연차 || 1; 씨앗 = G.rs; const l = 명단(); 보는선수 = l.length ? l[0].id : 0; 위 = true; }
+  } else if(a === '굴리기') return 굴리기();
+  else if(a === '굴림끝'){ G.굴림 = 2; 위 = true; }
+  else if(a === '이어하기'){ 화면 = G.단계 === '지명' ? '드래프트' : '보드'; 보는해 = G.본연차 || 1; 씨앗 = G.rs; const l = 명단(); 보는선수 = l.length ? l[0].id : 0; 위 = true; }
   else if(a === '테마'){ const k = Object.keys(테마들); 테마 = k[(k.indexOf(테마) + 1) % k.length]; document.documentElement.dataset.theme = 테마; 저장소.쓰기(테마키, 테마); 카드주소 = null; return 그리기(); }
   else if(a === '화면'){ 쪽위치[화면] = scrollY; 화면 = v; 서랍 = false; 그리기(true); scrollTo(0, 쪽위치[v] || 0); return; }
-  else if(a === '리포트'){ 쪽위치[화면] = scrollY; 보는선수 = +v; 화면 = '리포트'; 서랍 = false; 설명 = null; 위 = true; }
+  else if(a === '리포트'){ 쪽위치[화면] = scrollY; 보는선수 = +v; 화면 = '리포트'; 서랍 = false; 설명 = null; 새자료 = null; 위 = true; }
+  else if(a === '탭'){ 탭 = v; if(새자료) 새자료.탭 = 새자료.탭.filter(x => x !== v); return 그리기(); }
+  else if(a === '비교담기'){ const id = +v; 고른 = 고른.includes(id) ? 고른.filter(x => x !== id) : [...고른, id].slice(-4); }
   else if(a === '서랍'){ 서랍 = !서랍; return 그리기(); }
   else if(a === '설명'){ 설명 = 설명 === v ? null : v; return 그리기(); }
-  else if(a === '필터'){ 필터 = v; if(!['이름','위치','성적','나이','fv','오차','조사','예상','메모','상대','확률'].includes(정렬.k)) 정렬 = { k: '성적', d: -1 }; }
+  else if(a === '필터'){ 필터 = v; if(!['이름','위치','성적','나이','fv','오차','조사','메모','상대','확률'].includes(정렬.k)) 정렬 = { k: '성적', d: -1 }; }
   else if(a === '보기') 보기 = v;
   else if(a === '모음') 모음 = 모음 === v ? '' : v;
   else if(a === '정렬'){ 정렬 = 정렬.k === v ? { k: v, d: -정렬.d } : { k: v, d: +b.dataset.d }; }
   else if(a === '줄'){ const id = +v; if(화면 === '드래프트') 후보 = 후보 === id ? null : id; else if(고른.includes(id)) 고른 = 고른.filter(x => x !== id); else 고른 = [...고른, id].slice(-4); }
   else if(a === '비교지움') 고른 = [];
   else if(a === '별') G.선수[+v].별 = !G.선수[+v].별;
-  else if(a === '조사') 조사하기(G, +v);
+  else if(a === '조사'){ const p = G.선수[+v]; if(조사하기(G, +v)) 새자료 = { id: +v, 탭: (p.조사 === 1 ? ['기록'] : ['의견']).filter(x => x !== 탭) }; }
   else if(a === '후보로'){ 후보 = +v; 화면 = '드래프트'; 위 = true; }
   else if(a === '드래프트'){
     if(G.포인트 > 0 && 전 !== '장'){ 확인중 = '장'; return 그리기(); }
@@ -880,10 +1001,12 @@ $app.addEventListener('click', e => {
   else if(a === '자동'){ 자동 = !자동; if(자동) 보는해 = G.본연차; }
   else if(a === '다음해'){ G.본연차++; 보는해 = G.본연차; 위 = true; }
   else if(a === '결과'){ G.단계 = '결과'; 카드주소 = null; 위 = true; }
-  else if(a === '카드저장'){ 카드그리기().toBlob(blob => { const l = document.createElement('a'), u = URL.createObjectURL(blob); l.href = u; l.download = 'scout-card.png'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); }, 'image/png'); return 그리기(); }
+  else if(a === '카드저장'){ 카드그리기().then(c => c.toBlob(blob => { const l = document.createElement('a'), u = URL.createObjectURL(blob); l.href = u; l.download = 'scout-card.png'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); }, 'image/png')); return 그리기(); }
   저장(); 그리기(위);
 });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && 서랍){ 서랍 = false; 그리기(); } });
+$app.addEventListener('change', e => { if(e.target.dataset.sort !== undefined){ const [k, d] = e.target.value.split('|'); 정렬 = { k, d: +d }; 그리기(); } });
+matchMedia('(max-width:719px)').addEventListener('change', () => 그리기());
 G = 불러오기(); 그리기(true);
 }
 </script>
