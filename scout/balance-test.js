@@ -1,95 +1,66 @@
-// 밸런스 검증: index.html 안의 게임 코드를 그대로 불러와 드래프트를 자동으로 돌립니다.
-// 사용법: node balance-test.js        (1,000판)
-//         node balance-test.js 200    (200판)
-const fs = require('fs'), path = require('path');
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-const code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const E = new Function(code + ';return {설정,새게임,조사하기,내차례까지,내지명,남은선수,AI지명,총지명,시즌전부,등급매기기,놓친스타,기대점수,시즌타율,시즌방어율,자리상태,묶음,성적점수,기록값,남을확률,지금추정}')();
-const N = +process.argv[2] || 1000, pc = (a, b, d = 1) => (100 * a / b).toFixed(d) + '%', avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+// 밸런스 검증: index.html 안의 게임 코드를 그대로 불러와 해마다 드래프트를 자동으로 돌립니다.
+// 사용법: node balance-test.js        (드래프트 약 1,000번, 여러 갈래로 나눠 동시에 실행)
+//         node balance-test.js 0.2    (5분의 1만 빠르게)
+const fs = require('fs'), path = require('path'), { fork } = require('child_process');
+const 배율 = +process.argv[2] || 1, 일 = process.argv[3];
+const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const E = new Function(code + ';return {설정,새게임,조사하기,조사맡기기,추천,내차례까지,내지명,남은선수,AI지명,총지명,한시즌,다음해,해열기,현역,내사람,나이,결말,지표,명예점수,시즌타율,시즌방어율,자리상태,묶음,성적점수,기록값,남을확률,지금추정,저장글,저장풀기}')();
+const pc = (a, b, d = 1) => (100 * a / Math.max(1, b)).toFixed(d) + '%', avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), 최 = (a, f) => a.reduce((x, y) => f(x, y));
 
-const 라 = Array.from({ length: 6 }, () => [0, 0, 0, 0]), 순번점수 = Array(60).fill(0), 차이들 = [], 등급수 = {}, 순서차이 = Array.from({ length: 10 }, () => []);
-const 타 = [], 방 = [], 소타 = [], 소방 = [], 사건 = {}, 통타 = [], 통방 = []; let 첫라스타없음 = 0, 하위스타판 = 0, 놓친 = 0, 최다홈런 = 0;
-for (let i = 0; i < N; i++) {
-  const g = E.새게임(1000 + i * 7919);
-  while (g.지명.length < E.총지명()) E.AI지명(g);
-  E.시즌전부(g);
-  let 하위 = 0;
-  for (const p of g.선수) {
-    const r = Math.ceil(p.순번 / 10) - 1; 라[r][p.결말]++; if (r >= 3 && p.결말 === 3) 하위++;
-    if (p.통산.타수 >= 2500) 통타.push(p.통산.안타 / p.통산.타수); if (p.통산.이닝 >= 700) 통방.push(p.통산.자책 * 9 / p.통산.이닝);
-    const 본 = new Set();
-    for (const s of p.시즌) {
-      s.사건.forEach(e => 본.add(e.k)); if (!s.역할) continue;
-      if (s.투수) { const v = E.시즌방어율(s); s.이닝 >= E.설정.투구.규정이닝 ? 방.push(v) : 소방.push(v); }
-      else { const v = E.시즌타율(s); s.타석 >= E.설정.타격.규정타석 ? 타.push(v) : 소타.push(v); 최다홈런 = Math.max(최다홈런, s.홈런); }
-    }
-    본.forEach(k => 사건[k] = (사건[k] || 0) + 1);
-  }
-  if (하위) 하위스타판++;
-  for (let t = 0; t < 10; t++) { const r = E.등급매기기(g, t); 차이들.push(r.차이); for (const p of r.내것) 순번점수[p.순번 - 1] += p.점수 * r.배수.get(p) / N; 등급수[r.등급] = (등급수[r.등급] || 0) + 1; 순서차이[g.순서.indexOf(t)].push(r.차이); }
-}
-console.log(`\n[1] 라운드별 결과 (${N}판, 라운드당 ${N * 10}명)`);
-console.table(라.map((a, i) => ({ 라운드: i + 1, '성공(주전+스타)': pc(a[2] + a[3], N * 10), 스타: pc(a[3], N * 10), 백업: pc(a[1], N * 10), 정착실패: pc(a[0], N * 10) })));
-const 합 = [0, 1, 2, 3].map(k => 라.reduce((s, a) => s + a[k], 0));
-console.log(`전체: 정착실패 ${pc(합[0], N * 60)} / 백업 ${pc(합[1], N * 60)} / 주전 ${pc(합[2], N * 60)} / 스타 ${pc(합[3], N * 60)}, 4~6라운드 스타가 나온 판 ${pc(하위스타판, N)}`);
-const 분포 = (a, 칸, f) => 칸.map(([lo, hi, 이름]) => { const n = a.filter(v => v >= lo && v < hi).length; return { 구간: 이름, 시즌수: n, 비율: pc(n, a.length, 2) }; });
-console.log(`\n[2] 규정타석 타율 (${타.length}시즌, 평균 ${avg(타).toFixed(3)}, 최고 ${타.reduce((a, b) => Math.max(a, b)).toFixed(3)}, 최다 홈런 ${최다홈런})`);
-console.table(분포(타, [[.4, 9, '.400 이상'], [.35, .4, '.350~.399'], [.32, .35, '.320~.349'], [.3, .32, '.300~.319'], [.27, .3, '.270~.299'], [.24, .27, '.240~.269'], [0, .24, '.240 미만']]));
-console.log(`[3] 규정이닝 평균자책점 (${방.length}시즌, 평균 ${avg(방).toFixed(2)}, 최저 ${방.reduce((a, b) => Math.min(a, b)).toFixed(2)})`);
-console.table(분포(방, [[0, 1, '0점대'], [1, 2, '1점대'], [2, 3, '2점대'], [3, 4, '3점대'], [4, 5, '4점대'], [5, 99, '5점 이상']]));
-console.log(`[4] 규정 미달 시즌: 4할 ${소타.filter(v => v >= .4).length}/${소타.length}, 0점대 ${소방.filter(v => v < 1).length}/${소방.length}`);
-console.log(`    통산(2500타수+/700이닝+): 타율 평균 ${avg(통타).toFixed(3)} 최고 ${통타.reduce((a, b) => Math.max(a, b)).toFixed(3)}, 평균자책점 평균 ${avg(통방).toFixed(2)} 최저 ${통방.reduce((a, b) => Math.min(a, b)).toFixed(2)}`);
-console.log('[5] 10년 안에 겪은 선수 비율:', Object.entries(사건).map(([k, n]) => k + ' ' + pc(n, N * 60)).join(', '));
-console.log('[6] 등급 분포(AI 지명):', ['S', 'A', 'B', 'C', 'D', 'F'].map(k => k + ' ' + pc(등급수[k] || 0, N * 10)).join(', '));
-차이들.sort((a, b) => b - a);
-console.log('    점수 차이 상위 3/12/30/62/87%:', [.03, .12, .30, .62, .87].map(q => 차이들[Math.floor(q * 차이들.length)].toFixed(0)).join(' / '), ' 순번 1~10번째 평균 차이:', 순서차이.map(a => avg(a).toFixed(0)).join(' '));
-console.log('    순위 구간별 평균 점수, 빈자리 반영(괄호는 기대식):', [0, 5, 10, 20, 30, 40, 50].map((s, i, a) => { const e = a[i + 1] || 60, q = [...Array(e - s).keys()].map(k => k + s); return `${s + 1}-${e}위 ${avg(q.map(k => 순번점수[k])).toFixed(1)}(${avg(q.map(k => E.기대점수(k + 1))).toFixed(1)})`; }).join(', '));
-
-
-// [7] 표시한 '80% 범위' 안에 진짜 값이 실제로 몇 % 들어 있는지
-{ const 맞 = [0, 0, 0, 0], 능 = [0, 0, 0, 0], 폭 = [0, 0, 0, 0]; let n = 0, m = 0;
-  for (let i = 0; i < 300; i++) for (const p of E.새게임(3e6 + i).선수) { n++; m += 6; p.추정.forEach((x, k) => { 폭[k] += x.fv오차; if (Math.abs(x.fv - p.진짜.fv) <= x.fv오차) 맞[k]++; x.미래.forEach((v, j) => { if (Math.abs(v - p.진짜.미래[j]) <= x.오차[j]) 능[k]++; }); }); }
-  console.log('\n[7] 80% 범위 검사'); console.table([0, 1, 2, 3].map(k => ({ '조사 횟수': k, '미래 가치 적중': pc(맞[k], n), '평균 오차': '±' + (폭[k] / n).toFixed(1), '세부 능력 적중': pc(능[k], m) }))); }
-
-// [8] 기록 하나하나가 진짜 미래 가치와 얼마나 관련 있는지 (0 = 무관, 1 = 정답)
-{ const 투 = [], 야 = []; for (let i = 0; i < 300; i++) for (const p of E.새게임(6e6 + i).선수) (p.투수 ? 투 : 야).push(p);
-  const 관 = (l, k) => { const a = l.map(p => [E.기록값(p, k), p.진짜.fv]).filter(x => x[0] !== null), mx = avg(a.map(x => x[0])), my = avg(a.map(x => x[1])); let xy = 0, xx = 0, yy = 0; for (const [x, y] of a) { xy += (x - mx) * (y - my); xx += (x - mx) ** 2; yy += (y - my) ** 2; } return `${k} ${Math.abs(xy / Math.sqrt(xx * yy)).toFixed(2)}`; };
-  const 평균 = (l, k) => avg(l.map(p => E.기록값(p, k)).filter(v => v !== null));
-  console.log('[8] 미래 가치와의 관련도'); console.log('    투수:', ['ERA', 'BABIP', 'WHIP', 'FIP', 'Kp', 'BBp', 'KBB', '구속', '회전', '슬헛', '존'].map(k => 관(투, k)).join(', ')); console.log('    야수:', ['AVG', 'BABIP', 'OPS', 'ISO', 'BBp', 'Kp', 'wRC', '타구', '강타', '쫓', '존컨'].map(k => 관(야, k)).join(', '));
-  console.log(`    고교 평균: 평균자책점 ${평균(투, 'ERA').toFixed(2)}, FIP ${평균(투, 'FIP').toFixed(2)}, 타율 ${평균(야, 'AVG').toFixed(3)}, OPS ${평균(야, 'OPS').toFixed(3)}, wRC+ ${평균(야, 'wRC').toFixed(0)}`); }
-
-// [9] '남을 확률'이 실제와 맞는지
-{ const 통 = Array.from({ length: 5 }, () => [0, 0, 0]); for (let i = 0; i < Math.min(N, 250); i++) { const g = E.새게임(7e6 + i); E.내차례까지(g); while (g.지명.length < E.총지명()) { const q = E.남을확률(g, 100), l = E.남은선수(g), 내 = l[0]; E.내지명(g, 내.id); if (q) for (const p of l) if (p !== 내) { const v = q.get(p.id), b = Math.min(4, Math.floor(v * 5)); 통[b][0] += v; 통[b][1] += p.팀 === null ? 1 : 0; 통[b][2]++; } } }
-  console.log("[9] '남을 확률' 검사 (표시 → 실제):", 통.map(([a, b, n]) => n ? `${pc(a, n, 0)} → ${pc(b, n, 0)}` : '-').join(', ')); }
-
-// 자동 플레이: 사람이 화면에서 볼 수 있는 값만 쓴다
+// 사람이 화면에서 볼 수 있는 값만으로 선수를 평가한다
 const z = (p, k, m, s) => { const v = E.기록값(p, k); return v === null ? 0 : (v - m) / s; };
 const 세이버 = p => p.투수 ? z(p, 'KBB', .092, .075) + z(p, 'FIP', 4.3, -1.15) * .4 + z(p, '구속', 139, 4.4) * .9 + (18.6 - p.나이) * .5 + (p.상대 - 100) * .02
   : z(p, 'wRC', 100, 47) * .5 + z(p, 'BBp', .085, .04) * .6 + z(p, 'Kp', .187, -.064) * .6 + z(p, '타구', 132, 6.3) * .7 + z(p, '일루', 4.45, -.2) * .5 + z(p, '송구속', 126, 6) * .4 + (18.6 - p.나이) * .5 + (p.상대 - 100) * .02;
 const 트래킹 = p => p.투수 ? z(p, '회전', 2100, 190) + z(p, '슬헛', .26, .1) + z(p, '존', .45, .07) + z(p, '커헛', .22, .1) * .7 + z(p, '초구', .55, .08) * .7 : z(p, '강타', .29, .12) + z(p, '쫓', .33, -.085) + z(p, '존컨', .8, .075);
-// 보이는 자료들을 믿을 만한 정도에 따라 섞어 미래 가치를 어림한다
-function 판단(p, 분석) {
-  const e = E.지금추정(p), l = [[e.fv, e.fv오차 / 1.28]]; p.의견.slice(0, 2 + Math.max(0, p.조사 - 1)).forEach(o => l.push([o.fv, 20]));
-  if (분석) { l.push([43 + 세이버(p) * 5, 13]); if (p.조사 >= 1) l.push([43 + 트래킹(p) * 4, 10]); }
-  return l.reduce((s, [v, d]) => s + v / d / d, 0) / l.reduce((s, [, d]) => s + 1 / d / d, 0);
+function 판단(p){ const e = E.지금추정(p), l = [[e.fv, e.fv오차 / 1.28], [43 + 세이버(p) * 5, 13]]; p.의견.slice(0, 2 + Math.max(0, p.조사 - 1)).forEach(o => l.push([o.fv, 20])); if(p.조사 >= 1) l.push([43 + 트래킹(p) * 4, 10]); return l.reduce((s, [v, d]) => s + v / d / d, 0) / l.reduce((s, [, d]) => s + 1 / d / d, 0); }
+const 자리값 = { 급함: 3.5, 빈자리: 0, 넘침: -8 };
+const 방식 = {
+  '무작위': { 값: p => (p.id * 7919) % 61, 자리: false }, '성적 점수만 보기': { 값: p => (E.성적점수(p) ?? 35) / 3 },
+  '맡기고 추천 1번만 누르기': { 추천: true }, '직접 분석하고 조사하기': { 값: 판단, 조사: true }
+};
+
+if(일 === '리그'){   // 모든 구단이 AI. 해마다 60명이 들어와 은퇴할 때까지
+  const 씨 = +process.argv[4], 판 = Math.max(1, Math.round(5 * 배율)), 해수 = 60, o = { 라: Array.from({ length: 6 }, () => [0, 0, 0, 0]), 타: [], 방: [], 소타: 0, 소사: 0, 소방: 0, 소사방: 0, 은: [], 년: [], 전: 0, 결: 0, 감: 0, 감수: 0, 홈: 0, WAR: [], MVP: [], 승: [], 해: 0, 드래프트: 0, 통타: 0, 통홈: 0, 통승: 0, 우승: Array(10).fill(0), 등: {} };
+  for(let i = 0; i < 판; i++){ const g = E.새게임(씨 * 1000 + i * 7919);
+    for(let y = 0; y < 해수; y++){ while(g.지명.length < E.총지명()) E.AI지명(g); E.한시즌(g); o.해++;
+      for(const q of g.명부){ const s = q.시즌[q.시즌.length - 1]; if(s && s.해 === g.해 && s.역할){ if(s.투수){ const v = E.시즌방어율(s); if(s.이닝 >= E.설정.투구.규정이닝) o.방.push(+v.toFixed(3)); else { o.소사방++; if(v < 1) o.소방++; } } else { const v = E.시즌타율(s); if(s.타석 >= E.설정.타격.규정타석) o.타.push(+v.toFixed(4)); else { o.소사++; if(v >= .4) o.소타++; } o.홈 = Math.max(o.홈, s.홈런); } if(q.상.some(a => a.해 === g.해 && a.k === 'MVP')) o.MVP.push(s.WAR); }
+        if(q.끝해 === g.해){ if(q.상태 === '은퇴') o.은.push(E.나이(q)); if(q.전당) o.전++; if(q.결번) o.결++; o.통타 = Math.max(o.통타, q.통산.안타); o.통홈 = Math.max(o.통홈, q.통산.홈런); o.통승 = Math.max(o.통승, q.통산.승); } }
+      o.승.push(g.작년승[0], g.작년승[9]); o.감 += g.감독.filter(m => m.g).length; o.감수 += 10; o.우승[g.올해.순위[0]]++; if(y < 해수 - 1) E.다음해(g); }
+    for(const n in g.기수) if(g.기수[n].등급 && g.해 - n >= 12){ o.드래프트++; o.등[g.기수[n].등급] = (o.등[g.기수[n].등급] || 0) + 1; for(const x of g.기수[n].표) o.라[Math.ceil(x[3] / 10) - 1][x[5]]++; } }
+  process.send(o);
+} else if(일 === '방식'){   // 40년 동안 한 방식으로만 지명
+  const 이름 = process.argv[4], M = 방식[이름], 판 = Math.max(1, Math.round(5 * 배율)), 해수 = 40, o = { 이름, 차: [], 등: {}, 신: [], 순: [], 우: 0, 전: 0, 지: 0, 크: [], 해: 0 };
+  for(let i = 0; i < 판; i++){ const g = E.새게임(5e5 + i * 104729);
+    for(let y = 0; y < 해수; y++){
+      if(M.추천) E.조사맡기기(g); if(M.조사){ const 살 = (l, n) => l.forEach(p => { while(p.조사 < n && E.조사하기(g, p.id)); }), 줄 = l => { const m = new Map(l.map(p => [p, M.값(p)])); return l.sort((a, b) => m.get(b) - m.get(a)); }, l = 줄([...g.선수]).slice(0, 18); 살(l, 1); 살(줄(l).slice(0, 9), 2); 살(줄(l), 3); }
+      E.내차례까지(g); while(g.지명.length < E.총지명()){ const 점 = p => M.값(p) + (M.자리 === false ? 0 : 자리값[E.자리상태(g, 0, E.묶음(p))]); const p = M.추천 ? E.추천(g)[0] : E.남은선수(g).map(p => [점(p), p]).reduce((a, b) => b[0] > a[0] ? b : a)[1]; if(!E.내지명(g, p.id)) throw Error('지명 오류'); }
+      E.한시즌(g); o.해++; const r = g.올해.순위.indexOf(0) + 1; if(y >= 12){ o.순.push(r); o.신.push(g.신뢰); if(r === 1) o.우++; } if(y < 해수 - 1) E.다음해(g); }
+    if(g.명부.filter(E.내사람).length !== 해수 * 6) throw Error('내 선수가 사라졌다');
+    for(const n in g.기수) if(g.기수[n].등급){ o.등[g.기수[n].등급] = (o.등[g.기수[n].등급] || 0) + 1; o.차.push(g.기수[n].차); }
+    const 글 = E.저장글(g); if(E.저장글(E.저장풀기(글)) !== 글) throw Error('저장했다가 풀면 달라진다'); o.크.push(글.length); const 내 = g.명부.filter(E.내사람); o.전 += 내.filter(q => q.전당).length; o.지 += 내.filter(q => q.지도).length; }
+  process.send(o);
+} else if(일 === '정보'){   // 화면에 보여주는 확률이 진짜와 맞는지
+  const 맞 = [0, 0, 0, 0], 폭 = [0, 0, 0, 0], 통 = Array.from({ length: 5 }, () => [0, 0, 0]); let n = 0;
+  for(let i = 0; i < Math.round(40 * 배율); i++){ const g = E.새게임(9e5 + i); for(let y = 0; y < 5; y++){ E.해열기(g);
+    for(const p of g.선수){ n++; p.추정.forEach((x, k) => { 폭[k] += x.fv오차; if(Math.abs(x.fv - p.진짜.fv) <= x.fv오차) 맞[k]++; }); }
+    E.내차례까지(g); while(g.지명.length < E.총지명()){ const q = E.남을확률(g, 100), l = E.남은선수(g), 내 = l[0]; E.내지명(g, 내.id); if(q) for(const p of l) if(p !== 내){ const v = q.get(p.id), b = Math.min(4, Math.floor(v * 5)); 통[b][0] += v; 통[b][1] += p.팀 === null ? 1 : 0; 통[b][2]++; } } } }
+  process.send({ 맞, 폭, 통, n });
+} else {
+  const 돌 = (...a) => new Promise((ok, no) => { const c = fork(__filename, [String(배율), ...a]); let r = null; c.on('message', m => r = m); c.on('exit', k => r && !k ? ok(r) : no(Error(a.join(' ') + ' 실패'))); });
+  const 할 = [['리그', '1'], ['리그', '2'], ['리그', '3'], ['리그', '4'], ...Object.keys(방식).map(k => ['방식', k]), ['정보']], 답 = []; let 다음 = 0;
+  const 일꾼 = async () => { while(다음 < 할.length){ const i = 다음++; 답[i] = await 돌(...할[i]); } };
+  Promise.all(Array.from({ length: Math.min(4, require('os').cpus().length) }, 일꾼)).then(() => {
+    const L = 답.slice(0, 4), 합 = k => L.reduce((s, o) => s + o[k], 0), 이 = k => L.flatMap(o => o[k]), 해 = 합('해'), 수 = 합('드래프트'), 라 = [0,1,2,3,4,5].map(r => [0,1,2,3].map(j => L.reduce((s, o) => s + o.라[r][j], 0)));
+    console.log(`\n[1] 라운드별 선수 생활 결과 (드래프트 ${수}번, 라운드당 ${수 * 10}명)`); console.table(라.map((a, i) => ({ 라운드: i + 1, '성공(주전+스타)': pc(a[2] + a[3], 수 * 10), 스타: pc(a[3], 수 * 10), 백업: pc(a[1], 수 * 10), 정착실패: pc(a[0], 수 * 10) })));
+    const 총 = [0,1,2,3].map(j => 라.reduce((s, a) => s + a[j], 0)); console.log(`전체: 정착실패 ${pc(총[0], 수 * 60)}, 백업 ${pc(총[1], 수 * 60)}, 주전 ${pc(총[2], 수 * 60)}, 스타 ${pc(총[3], 수 * 60)}`);
+    const 타 = 이('타'), 방 = 이('방'), 분 = (a, 칸) => 칸.map(([lo, hi, 이름]) => { const n = a.filter(v => v >= lo && v < hi).length; return { 구간: 이름, 시즌수: n, 비율: pc(n, a.length, 2) }; });
+    console.log(`\n[2] 규정타석 타율 (${타.length}시즌, 평균 ${avg(타).toFixed(3)}, 최고 ${최(타, Math.max).toFixed(3)}, 한 시즌 최다 홈런 ${Math.max(...L.map(o => o.홈))})`); console.table(분(타, [[.4, 9, '.400 이상'], [.35, .4, '.350~.399'], [.3, .35, '.300~.349'], [.25, .3, '.250~.299'], [0, .25, '.250 미만']]));
+    console.log(`[3] 규정이닝 평균자책점 (${방.length}시즌, 평균 ${avg(방).toFixed(2)}, 최저 ${최(방, Math.min).toFixed(2)})`); console.table(분(방, [[0, 1, '0점대'], [1, 2, '1점대'], [2, 3, '2점대'], [3, 4, '3점대'], [4, 99, '4점 이상']]));
+    console.log(`[4] 규정 미달: 4할 ${합('소타')}/${합('소사')}, 0점대 ${합('소방')}/${합('소사방')}`);
+    const 은 = 이('은'), 승 = 이('승'), 우 = [0,1,2,3,4,5,6,7,8,9].map(t => L.reduce((s, o) => s + o.우승[t], 0));
+    console.log(`[5] 은퇴 나이 평균 ${avg(은).toFixed(1)} (${최(은, Math.min)}~${최(은, Math.max)}세), 명예의 전당 ${(합('전') / 해).toFixed(2)}명/년, 영구결번 ${(합('결') / 해).toFixed(2)}명/년, 선수 출신 감독 ${pc(합('감'), 합('감수'))}, MVP 평균 WAR ${avg(이('MVP')).toFixed(1)}`);
+    console.log(`    통산 최고: ${Math.max(...L.map(o => o.통타))}안타, ${Math.max(...L.map(o => o.통홈))}홈런, ${Math.max(...L.map(o => o.통승))}승 / 1위 평균 ${avg(승.filter((_, i) => i % 2 === 0)).toFixed(0)}승, 10위 평균 ${avg(승.filter((_, i) => i % 2)).toFixed(0)}승 / 구단별 우승 비율 ${우.map(v => pc(v, 해, 0)).join(' ')}`);
+    const I = 답[답.length - 1]; console.log("[6] 80% 오차 띠 적중:", I.맞.map((v, k) => `조사 ${k}회 ${pc(v, I.n, 0)}(±${(I.폭[k] / I.n).toFixed(1)})`).join(', ')); console.log("[7] '남을 확률' 표시 → 실제:", I.통.map(([a, b, n]) => n ? `${pc(a, n, 0)} → ${pc(b, n, 0)}` : '-').join(', '));
+    console.log('\n[8] 플레이 방식별 40년 (순위와 신뢰는 13년째부터)'); console.table(답.slice(4, -1).map(o => { const n = o.차.length, 판 = o.크.length, 등 = k => o.등[k] || 0; return { 방식: o.이름, '드래프트 B 이상': pc(등('S') + 등('A') + 등('B'), n), S: pc(등('S'), n), F: pc(등('F'), n), '평균 신뢰': avg(o.신).toFixed(0), '평균 순위': avg(o.순).toFixed(1), 우승: pc(o.우, o.순.length), '전당/판': (o.전 / 판).toFixed(1), '지도자/판': (o.지 / 판).toFixed(1), '저장 KB': (avg(o.크) / 1000).toFixed(0) }; }));
+  }).catch(e => { console.error(e); process.exit(1); });
 }
-function 플레이(이름, 값, 조사, 자리 = true) {
-  const d = [], 등 = {}; let 놓 = 0;
-  for (let i = 0; i < N; i++) {
-    const g = E.새게임(5e6 + i * 104729), 살 = (l, n) => l.forEach(p => { while (p.조사 < n && E.조사하기(g, p.id)); }), 줄 = l => { const m = new Map(l.map(p => [p, 값(p)])); return l.sort((a, b) => m.get(b) - m.get(a)); };
-    if (조사 === '넓게') 살(줄([...g.선수]), 1);
-    if (조사 === '깊게') 살(줄([...g.선수]), 3);
-    if (조사 === '섞어서') { const l = 줄([...g.선수]).slice(0, 18); 살(l, 1); 살(줄(l).slice(0, 9), 2); 살(줄(l), 3); }
-    E.내차례까지(g);
-    while (g.지명.length < E.총지명()) {
-      const 상 = {}; for (const k of ['투수', '포수', '내야', '외야']) 상[k] = E.자리상태(g, 0, k);
-      const 점 = p => 값(p) + (!자리 ? 0 : 상[E.묶음(p)] === '급함' ? 3.5 : 상[E.묶음(p)] === '넘침' ? -8 : 0);
-      if (!E.내지명(g, E.남은선수(g).map(p => [점(p), p]).reduce((a, b) => b[0] > a[0] ? b : a)[1].id)) throw Error('지명 오류');
-    }
-    E.시즌전부(g); const r = E.등급매기기(g); if (r.내것.length !== 6) throw Error('6명이 아님'); d.push(r.차이); 등[r.등급] = (등[r.등급] || 0) + 1; 놓 += E.놓친스타(g).length;
-  }
-  return { 방식: 이름, '기대 대비 점수': avg(d).toFixed(1), 'B 이상': pc((등.S || 0) + (등.A || 0) + (등.B || 0), N), S: pc(등.S || 0, N), F: pc(등.F || 0, N), '놓친 스타': (놓 / N).toFixed(1) };
-}
-const 겉 = p => (E.성적점수(p) ?? 35) / 3;
-console.log('\n[10] 플레이 방식별 성적');
-console.table([플레이('무작위', p => (p.id * 7919) % 61, '', false), 플레이('성적 점수만 보기', 겉), 플레이('다른 구단 관심대로', p => -p.관심 / 2), 플레이('세이버 기록만 분석', p => 43 + 세이버(p) * 5), 플레이('추정치만 보기', p => 판단(p)), 플레이('추정치 + 기록 분석', p => 판단(p, 1)), 플레이('분석 + 조사, 자리 무시', p => 판단(p, 1), '섞어서', false), 플레이('추정치 + 조사 섞어서', p => 판단(p), '섞어서'), 플레이('분석 + 조사 넓게(1점씩)', p => 판단(p, 1), '넓게'), 플레이('분석 + 조사 깊게(6점씩)', p => 판단(p, 1), '깊게'), 플레이('분석 + 조사 섞어서', p => 판단(p, 1), '섞어서')]);

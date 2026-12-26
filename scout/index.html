@@ -13,10 +13,10 @@
    ====================================================================== */
 const 설정 = {
   기본: {
-    조사포인트: 48,        // ★ 처음에 받는 조사 포인트
+    조사포인트: 48,        // ★ 해마다 새로 받는 조사 포인트
     조사비용: [1, 2, 3],   // 한 선수를 첫 번째, 두 번째, 세 번째 조사할 때 드는 포인트
     라운드수: 6,           // 선수 60명 = 10구단 × 6라운드
-    시즌자동넘김초: 10     // 10시즌 화면에서 몇 초마다 다음 해로 넘어갈지
+    지난역사: 14           // 게임이 시작되기 전에 미리 흘려보내는 해. 그래서 첫해부터 리그에 선배들이 있습니다
   },
 
   // [평균, 퍼진 정도] : 퍼진 정도가 크면 천재와 둔재가 모두 늘어납니다
@@ -58,8 +58,7 @@ const 설정 = {
   // 우리 팀 빈자리 : 6자리를 투수, 포수, 내야, 외야에 나눠 갖습니다
   빈자리: {
     기본: { 투수: 2, 포수: 0, 내야: 1, 외야: 1 },
-    추가뽑기: 2,           // 위 기본 자리에 더해 무작위로 늘어나는 자리 수 (기본 합계 + 이 값 = 6)
-    추가확률: { 투수: 0.42, 포수: 0.22, 내야: 0.24, 외야: 0.12 },
+    추가뽑기: 2,           // 위 기본 자리에 더해 선수층이 얇은 포지션에 늘어나는 자리 수 (기본 합계 + 이 값 = 6)
     급한자리배수: 2,       // ★ 가장 급한 자리를 채운 선수의 점수 배수
     넘친선수배수: 0.2      // ★ 빈자리보다 많이 뽑은 선수의 점수 배수
   },
@@ -91,6 +90,32 @@ const 설정 = {
 
   // 10년 커리어를 판정하는 기준 (시즌 수)
   커리어: { 스타시즌: 3, 주전시즌: 3, 백업시즌: 3 },
+
+  // 나이 들고 은퇴하기
+  노화: {
+    시작나이: 31,          // 이 나이부터 실력이 떨어지기 시작
+    해마다: 0.36,          // ★ 크면 선수 생활이 짧아짐 (나이가 들수록 점점 빨리 떨어짐)
+    은퇴고민나이: 34, 은퇴확률_해마다: 0.13, 마지막나이: 42
+  },
+
+  // 유니폼을 벗은 뒤
+  레거시: {
+    명예의전당: 75,        // ★ 명예 점수(WAR + 상)가 이 값 이상이면 헌액
+    영구결번: 62,          // 한 구단에서 이만큼 쌓으면 영구결번
+    상점수: { MVP: 6, 신인왕: 2, 부문: 2 },
+    코치확률: 0.10, 코치확률_멘탈: 0.003,   // 5년 이상 뛰고 은퇴한 선수가 코치가 될 확률
+    감독되기전코치: 3, 감독경질확률: 0.45, 지도자은퇴나이: 64
+  },
+
+  // 구단 성적: 뽑힌 선수들의 실력 합계가 승수를 만듭니다
+  구단성적: {
+    역할전력: [0, 1, 3, 6], 승수폭: 11,   // 드래프트로 만든 전력이 순위를 좌우하는 정도
+    구단사정: 9, 사정이어짐: 0.6,        // ★ 외국인 선수, 이적, 분위기처럼 드래프트 말고 순위를 흔드는 것. 크면 우승이 어려워짐
+    운: 4
+  },
+
+  // 단장이 스카우트를 평가하는 방식 (신뢰도 0~100, 50에서 시작)
+  신뢰: { 제자리로: 0.15, 한점당: 0.055, 진척: [0.01,0.03,0.07,0.14,0.23,0.34,0.47,0.63,0.81,1] },
 
   사건확률: {
     부상_튼튼한선수: 0.05, 부상_약한선수: 0.28,
@@ -133,7 +158,7 @@ const 설정 = {
 /* ============================ 이름과 구단 (모두 가상) ============================ */
 const 구단들 = ['나루 펠리컨스','솔내 빌더스','한여울 오터스','별재 코메츠','모래톱 크랩스','구름재 폭시스','청마루 엘크스','바람골 밀러스','은물결 헤론스','노을섬 카약스'];
 const 성씨 = '탁맹표봉국옥빙편제피감도모반사석설어연염용위육은음인진천태판함형호방'.split('');
-const 이름들 = '두겸 해솔 무결 세찬 가람 누리 한별 찬솔 도담 새론 산들 바름 여울 으뜸 노을 단우 은결 슬찬 다온 라온 힘찬 겨레 마루 미르 버들 벼리 빛찬 샘찬 알찬 이든 잔별 차돌 초롱 푸름 한울 해찬 큰솔 든솔 늘찬 달찬 보람 아람 우람 참별 솔찬 나래 한빛 온새'.split(' ');
+const 이름들 = '두겸 해솔 무결 세찬 가람 누리 한별 찬솔 도담 새론 산들 바름 여울 으뜸 노을 단우 은결 슬찬 다온 라온 힘찬 겨레 마루 미르 버들 벼리 빛찬 샘찬 알찬 도랑 가온 노아 윤슬 하랑 태오 은찬 재겸 라움 시온 도울 한솔 새찬 우솔 이룸 다솜 건우 하람 지솔 태겸 은솔 준솔 도윤 서율 선율 예찬 한결 시율 이든 잔별 차돌 초롱 푸름 한울 해찬 큰솔 든솔 늘찬 달찬 보람 아람 우람 참별 솔찬 나래 한빛 온새'.split(' ');
 const 학교들 = '한여울고 구름재고 모래톱고 청마루고 바람골고 은물결고 노을섬고 윤슬고 갯마루고 돌다리고 물안개고 소금밭고 별재상고 솔내공고'.split(' ');
 const 야수자리 = ['포수','1루수','2루수','3루수','유격수','좌익수','중견수','우익수'];
 const 자리변경 = {포수:['1루수','3루수'],유격수:['2루수','3루수','중견수'],'2루수':['좌익수','1루수'],'3루수':['1루수','좌익수'],중견수:['좌익수','우익수'],좌익수:['1루수'],우익수:['1루수','좌익수'],'1루수':['좌익수']};
@@ -183,13 +208,16 @@ const 이닝글 = ip => ip + '이닝';
 /* ============================ 포지션과 빈자리 ============================ */
 const 묶음들 = ['투수','포수','내야','외야'];
 const 묶음 = p => p.투수 ? '투수' : p.자리 === '포수' ? '포수' : p.자리.endsWith('루수') || p.자리 === '유격수' ? '내야' : '외야';
-function 빈자리만들기(){
-  const B = 설정.빈자리, 수 = { ...B.기본 };
-  for(let i = 0; i < B.추가뽑기; i++){
-    let k; do { let x = rnd(); k = 묶음들.find(m => (x -= B.추가확률[m]) < 0) || '투수'; } while(k === '포수' && 수.포수 >= 1);
-    수[k]++;
-  }
-  return { 수, 급한: pick(묶음들.filter(k => 수[k] > 0)) };
+// 지금 선수단에서 가장 얇은 곳을 찾아 6자리를 나눈다. 리그 평균보다 얼마나 모자란지로 정한다
+function 빈자리계산(g){
+  const B = 설정.빈자리, 힘 = 구단들.map(() => ({ 투수: 0, 포수: 0, 내야: 0, 외야: 0 }));
+  for(const q of 현역(g)) 힘[q.팀][묶음(q)] += ([0.25, 0.6, 1.3, 2][q.역할] + (q.년 <= 4 ? 0.25 : 0)) * (나이(q) >= 33 ? 0.5 : 1);
+  const 평균 = {}; for(const k of 묶음들) 평균[k] = Math.max(0.5, 힘.reduce((s, t) => s + t[k], 0) / 10);
+  return 힘.map(t => {
+    const 비 = {}, 수 = { ...B.기본 }; for(const k of 묶음들) 비[k] = (t[k] + 0.3) / (평균[k] + 0.3) * uni(0.92, 1.08);
+    const 임 = { ...비 }; for(let i = 0; i < B.추가뽑기; i++){ const k = 묶음들.reduce((a, b) => 임[b] < 임[a] ? b : a); 수[k]++; 임[k] += k === '포수' ? 9 : 0.45; }
+    return { 수, 급한: 묶음들.filter(k => 수[k] > 0).reduce((a, b) => 비[b] < 비[a] ? b : a) };
+  });
 }
 const 뽑은수 = (g, 팀, k) => g.선수.filter(p => p.팀 === 팀 && 묶음(p) === k).length;
 // '급함' = 가장 급한 빈자리, '빈자리' = 남은 자리 있음, '넘침' = 이미 다 채움
@@ -308,7 +336,7 @@ function 메모고르기(항목, 값){
   while(i < w.length - 1 && (x -= w[i]) > 0) i++;
   return l[i][1];
 }
-function 선수만들기(id, 이름, 스카우트들){
+function 선수만들기(id, 이름, 스카우트들, 옛날){
   const g = 설정.선수생성, 투수 = chance(g.투수비율), 현재 = clamp(gauss(...g.현재능력), 18, 62);
   const h = { 현재능력: 현재, 잠재력: clamp(gauss(...g.잠재력) + (현재 - g.현재능력[0]) * g.현재능력이잠재력에주는영향, 현재 + 4, 97) };
   for(const k of ['멘탈','내구성','성장속도']) h[k] = clamp(gauss(...g[k]), 3, 97);
@@ -317,23 +345,36 @@ function 선수만들기(id, 이름, 스카우트들){
   p.선발 = 투수 && chance(0.35 + h.내구성 / 200);
   p.자리 = 투수 ? pick(['우완','우완','우완','좌완']) + ' 투수' : pick(야수자리);
   const ai = 설정.AI구단; p.평판 = ai.현재능력비중 * h.현재능력 + ai.잠재력비중 * h.잠재력 + gauss(0, ai.모두의착각);
-  능력만들기(p); 추정만들기(p); 기록만들기(p);
+  능력만들기(p);
+  if(옛날){ p.나이 = Math.round(uni(17.7, 19.6) * 10) / 10; const 키 = Math.round(gauss(투수 ? 184 : 180, 5)); p.기록 = { 키, 몸무게: Math.round((키 - 100) * 0.95 + gauss(0, 6)), 구속: 투수 ? 139 + gauss(0, 4) : undefined }; return p; }
+  추정만들기(p); 기록만들기(p);
   const 쓴말 = new Set(); p.의견 = shuffle([0, 1, 2, 3]).map(n => 의견쓰기(p, n, 스카우트들[n], 쓴말));   // 처음에는 둘, 조사할 때마다 더 보인다
   p.성격메모 = { 멘탈: 메모고르기('멘탈', h.멘탈), 내구성: 메모고르기('내구성', h.내구성), 성장속도: 메모고르기('성장속도', h.성장속도) };
   return p;
 }
-function 새게임(seed){
-  씨앗 = seed | 0;
-  const 이름 = new Set(); while(이름.size < 60) 이름.add(pick(성씨) + pick(이름들));
-  const 성향들 = shuffle(['후함','짬','공정','기복']), 스카우트 = 스카우트이름.map((n, i) => ({ 이름: n, 성향: 성향들[i] }));
-  const g = { v: 3, 스카우트, 팀자리: 구단들.map(빈자리만들기), 단계: '조사', 포인트: 설정.기본.조사포인트, 선수: [...이름].map((n, i) => 선수만들기(i, n, 스카우트)), 순서: shuffle([0,1,2,3,4,5,6,7,8,9]), 지명: [], 본연차: 0 };
+// 새 고교 졸업반 60명
+function 졸업반(g, 옛날){
+  const 쓴 = g.쓴이름, 이름 = new Set(); let 시도 = 0; while(이름.size < 60){ const n = pick(성씨) + pick(이름들); if(++시도 > 3000 || !쓴.has(n)) 이름.add(n); }
+  g.선수 = [...이름].map((n, i) => 선수만들기(i, n, g.스카우트, 옛날)); g.지명 = []; g.팀자리 = 빈자리계산(g);
   // 다른 구단의 관심 순위. 화면에는 숫자로 보여주지 않고 '남을 확률'을 어림할 때만 쓴다
   [...g.선수].map(p => [p, p.평판 + gauss(0, 설정.AI구단.관심순위오차)]).sort((a, b) => b[1] - a[1]).forEach(([p], i) => p.관심 = i + 1);
-  // 작년 순위: 프로야구처럼 하위 팀부터 지명한다. 순서의 맨 앞이 작년 10위
-  let 벌 = Array.from({ length: 5 }, () => Math.floor(uni(0, 5))).sort((a, b) => b - a); const 승 = [88, 83, 79, 76, 73].map((v, i) => v + 벌[i]);
-  g.작년승 = [...승, ...승.map(v => 144 - v).reverse()]; g.굴림 = 0;   // 굴림: 0 주사위 전, 1 굴린 뒤, 2 스카우트 시작
-  g.rs = 씨앗; return g;
 }
+const 이름모으기 = g => Object.defineProperty(g, '쓴이름', { value: new Set(g.명부.map(q => q.이름)), configurable: true, enumerable: false });
+function 새게임(seed){
+  씨앗 = seed | 0;
+  const 성향들 = shuffle(['후함','짬','공정','기복']), 스카우트 = 스카우트이름.map((n, i) => ({ 이름: n, 성향: 성향들[i], 수: 0, 합: 0, 절: 0 }));
+  const g = { v: 4, 스카우트, 해: 1 - 설정.기본.지난역사, 단계: '조사', 포인트: 0, 선수: [], 순서: shuffle([0,1,2,3,4,5,6,7,8,9]), 작년승: null, 지명: [], 팀자리: [], 명부: [], 다음번호: 1, 기수: {}, 연표: {}, 신뢰: 50, 결번: 구단들.map(() => []), 사정: 구단들.map(() => 0), 올해: null, 굴림: 0, 백업해: 0,
+    감독: 구단들.map(() => 새감독()) };
+  while(g.해 < 1){ 이름모으기(g); 졸업반(g, true); while(g.지명.length < 총지명()) AI지명(g); 한시즌(g); g.해++; }
+  // 첫해만 주사위로 정한다. 리그 역사 속 우리 팀 자리를 작년 순위로 바꿔 앉힌다
+  const 위 = Math.floor(uni(0, 10)), i = g.순서.indexOf(0), 바꿀 = g.순서[위]; g.순서[i] = 바꿀; g.순서[위] = 0;
+  for(const q of g.명부) q.팀 = q.팀 === 0 ? 바꿀 : q.팀 === 바꿀 ? 0 : q.팀;
+  [g.감독[0], g.감독[바꿀]] = [g.감독[바꿀], g.감독[0]]; [g.결번[0], g.결번[바꿀]] = [g.결번[바꿀], g.결번[0]];
+  for(const q of g.명부) if(q.지도) q.지도.팀 = q.지도.팀 === 0 ? 바꿀 : q.지도.팀 === 바꿀 ? 0 : q.지도.팀;
+  g.신뢰 = 50; g.기수 = {}; g.연표 = {}; g.올해 = null; 해열기(g); return g;
+}
+function 해열기(g){ 이름모으기(g); 졸업반(g); g.단계 = '조사'; g.포인트 = 설정.기본.조사포인트; g.rs = 씨앗; }
+function 다음해(g){ if(g.단계 !== '시즌') return false; g.해++; 해열기(g); return true; }
 const 작년순위 = (g, 팀) => 10 - g.순서.indexOf(팀);
 const 최대조사 = 3;
 const 다음비용 = p => p.조사 < 최대조사 ? 설정.기본.조사비용[p.조사] : Infinity;
@@ -373,117 +414,230 @@ function 남을확률(g, 횟수 = 300){
   씨앗 = 기억; for(const [k, v] of n) n.set(k, v / 횟수); return n;
 }
 
-/* ============================ 10시즌 시뮬레이션 ============================ */
+/* ============================ 프로 생활: 한 해씩 흘러간다 ============================
+   명부 = 프로에 들어온 모든 사람. 우리가 뽑은 선수는 은퇴한 뒤에도 전부 남기고, 다른 구단 선수는 큰 업적이 있을 때만 남깁니다. */
 const 역할이름 = ['2군','백업','주전','스타'];
-function 커리어진행(p){
-  const c = 설정.사건확률, G = 설정.성장, L = 설정.기준선, h = p.h;
-  let a = h.현재능력, 한계 = h.잠재력 + (h.멘탈 - 50) * G.멘탈이한계에주는영향;
-  const 속도 = G.최소속도 + (G.최대속도 - G.최소속도) * h.성장속도 / 100;
-  const 부상률 = c.부상_약한선수 + (c.부상_튼튼한선수 - c.부상_약한선수) * h.내구성 / 100;
-  let 투수 = p.투수, 자리 = p.자리, 선발 = p.선발, 이군 = 0, 유형 = p.유형, 데뷔 = false, 최고 = 0, 각성함 = false, 변경함 = false;
-  p.시즌 = [];
-  for(let y = 1; y <= 10; y++){
-    const s = { y, 사건: [], 역할: 0 }; const ev = (k, 글) => s.사건.push({ k, 글 });
-    a += (한계 - a) * 속도 * uni(0.5, 1.5) + gauss(0, G.해마다흔들림);
-    // 부상
-    let 출전 = uni(0.88, 1), 결장 = false;
-    if(chance(부상률)){
-      const 부위 = pick(투수 ? ['팔꿈치','어깨','허리'] : ['무릎','햄스트링','손목','발목']);
-      if(chance(c.큰부상비율)){ 결장 = true; 한계 -= uni(2, 8); a -= uni(1, 6); ev('큰부상', `${부위} 수술로 시즌을 통째로 쉬었다`); }
-      else { 출전 = uni(0.35, 0.75); a -= uni(0, 1.5); ev('부상', `${부위} 부상으로 한동안 자리를 비웠다`); }
-    }
-    // 늦은 각성
-    if(!결장 && !각성함 && y >= 4 && a < L.주전 - 3 && chance(c.늦은각성)){
-      각성함 = true; const up = uni(9, 18); a += up; 한계 = Math.max(한계 + uni(3, 10), a + 2);
-      ev('각성', pick(투수 ? ['새 변화구를 익히더니 전혀 다른 투수가 됐다','팔 각도를 바꾼 뒤 공이 살아났다'] : ['타격 자세를 뜯어고친 뒤 눈을 떴다','남들보다 늦게 타격에 눈을 떴다']));
-    }
-    // 포지션 변경
-    if(!결장 && !변경함 && y >= 2 && y <= 7 && a < L.주전){
-      if(투수 && y <= 5 && a < L.백업 && chance(c.투수의야수전향)){
-        변경함 = true; 투수 = false; 선발 = false; 유형 = pick(['장타형','교타형','수비형']); 자리 = pick(['1루수','좌익수','우익수']);
-        a -= uni(2, 6); 한계 = clamp(gauss(설정.선수생성.잠재력[0], 설정.선수생성.잠재력[1]), a, 92); ev('변경', `투수를 접고 ${조사(자리, '으로/로')} 전향했다`);
-      } else if((!투수 || 선발) && chance(c.포지션변경)){
-        변경함 = true; const up = uni(-2, 5); a += up; 한계 += up;
-        if(투수){ 선발 = false; ev('변경', '선발을 포기하고 불펜으로 옮겼다'); }
-        else { const 새 = pick(자리변경[자리]); ev('변경', `${자리}에서 ${조사(새, '으로/로')} 자리를 옮겼다`); 자리 = 새; }
-      }
-    }
-    // 그해 경기력
-    let 힘 = a + gauss(0, L.경기력기복);
-    if(!결장 && 데뷔 && chance(c.슬럼프_최대 * (100 - h.멘탈) / 100)){ 힘 -= uni(4, 10); ev('슬럼프', pick(['부진이 길어지며 자신감을 잃었다','시즌 내내 슬럼프에서 빠져나오지 못했다'])); }
-    if(!결장) s.역할 = 힘 >= L.스타 ? 3 : 힘 >= L.주전 ? 2 : 힘 >= L.백업 ? 1 : 0;
-    s.투수 = 투수; s.자리 = 투수 ? (선발 ? '선발' : '불펜') : 자리; s.결장 = 결장;
-    if(s.역할 > 0){
-      투수 ? 투구성적(s, 힘, 선발, 출전) : 타격성적(s, 힘, 유형, 출전);
-      if(!데뷔){ 데뷔 = true; ev('데뷔', y === 1 ? '첫해부터 1군 무대를 밟았다' : `${y}년 차에 1군에 데뷔했다`); }
-      if(s.역할 === 3 && 최고 < 3) ev('스타', '리그를 대표하는 선수로 올라섰다');
-      else if(s.역할 === 2 && 최고 < 2) ev('주전', 투수 ? (선발 ? '선발 한 자리를 꿰찼다' : '필승조에 자리를 잡았다') : '주전 자리를 꿰찼다');
-      최고 = Math.max(최고, s.역할); 이군 = 0;
-    } else 이군++;
-    // 방출
-    if(!결장 && s.역할 === 0 && y >= c.방출_시작연차 && 이군 >= 2 && y < 10 && chance(c.방출_기본 + c.방출_해마다추가 * (y - c.방출_시작연차))){
-      s.방출 = true; ev('방출', pick(['방출 통보를 받고 유니폼을 벗었다','재계약하지 못하고 팀을 떠났다']));
-    }
-    p.시즌.push(s);
-    if(s.방출) break;
-  }
-  커리어정리(p);
-}
-function 타격성적(s, 힘, 유형, 출전){
-  const T = 설정.타격, L = 설정.기준선;
-  const 타석 = Math.round(s.역할 >= 2 ? uni(500, 620) * 출전 : uni(90, 290) * 출전);
-  const 타수 = Math.round(타석 * 0.89);
-  const 실력 = clamp(T.주전타율 + (힘 - L.주전) * T.경기력1당타율 + (유형 === '교타형' ? 0.008 : 유형 === '장타형' ? -0.004 : -0.008), 0.18, T.타율상한);
-  s.타석 = 타석; s.타수 = 타수;
-  s.안타 = clamp(Math.round(타수 * gauss(실력, T.타율운 * Math.sqrt(실력 * (1 - 실력) / 타수))), 0, 타수);
-  const hr = 타수 * T.홈런비율[유형] * clamp(1 + (힘 - L.주전) * 0.035, 0.4, 2.1);
-  s.홈런 = clamp(Math.round(gauss(hr, Math.sqrt(hr) * 0.8)), 0, s.안타);
-}
-function 투구성적(s, 힘, 선발, 출전){
-  const T = 설정.투구, L = 설정.기준선;
-  const ip = Math.max(5, Math.round((선발 ? (s.역할 >= 2 ? uni(145, 185) : uni(45, 100)) : (s.역할 >= 2 ? uni(52, 74) : uni(22, 50))) * 출전));
-  const 실력 = Math.max(T.평균자책점하한, T.주전평균자책점 - (힘 - L.주전) * T.경기력1당평균자책점);
-  s.이닝 = ip; s.자책 = Math.max(0, Math.round(실력 * Math.exp(gauss(0, 선발 ? T.선발운 : T.불펜운)) * ip / 9));
-  s.승 = 선발 ? Math.max(0, Math.round(gauss(ip / 17 * clamp(1 + (힘 - L.주전) * 0.025, 0.6, 1.6), 1.6))) : Math.floor(uni(0, 6));
-  s.세이브 = !선발 && 힘 >= 69 ? Math.round(uni(16, 38) * 출전) : 0;
-}
-const 시즌타율 = s => s.안타 / s.타수, 시즌방어율 = s => s.자책 * 9 / s.이닝;
-function 커리어정리(p){
-  const n = [0,0,0,0], t = { 타수: 0, 안타: 0, 홈런: 0, 이닝: 0, 자책: 0, 승: 0, 세이브: 0 };
-  for(const s of p.시즌){ n[s.역할]++; for(const k in t) t[k] += s[k] || 0; }
-  const C = 설정.커리어, V = 설정.점수;
-  p.횟수 = n; p.통산 = t;
-  p.점수 = n[3] * V.스타시즌 + n[2] * V.주전시즌 + n[1] * V.백업시즌;
-  p.결말 = n[3] >= C.스타시즌 ? 3 : n[3] + n[2] >= C.주전시즌 ? 2 : n[3] + n[2] + n[1] >= C.백업시즌 ? 1 : 0;
-}
 const 결말이름 = ['정착 실패','백업','주전','스타'];
-function 시즌전부(g){ for(const p of g.선수) 커리어진행(p); g.rs = 씨앗; g.단계 = '시즌'; g.본연차 = 1; }
+const 현역 = g => g.명부.filter(q => q.상태 === '현역');
+const 나이 = q => Math.floor(q.나이) + q.년;
+const 내사람 = q => q.팀0 === 0 && q.지해 >= 1;
+const 수상이름 = { MVP: 'MVP', 신인왕: '신인왕', 타율: '타격왕', 홈런: '홈런왕', 도루: '도루왕', 다승: '다승왕', 방어율: '평균자책점왕', 탈삼진: '탈삼진왕', 세이브: '세이브왕' };
+const 새감독 = () => ({ 이름: pick(성씨) + pick(이름들), g: null, 해: 0, 승: 0, 패: 0, 우승: 0 });
+const 통산틀 = () => ({ 타석: 0, 타수: 0, 안타: 0, 이루타: 0, 삼루타: 0, 홈런: 0, 볼넷: 0, 삼진: 0, 도루: 0, 이닝: 0, 자책: 0, 승: 0, 패: 0, 세이브: 0, 탈삼진: 0, 내준볼넷: 0, 피홈런: 0, 피안타: 0, WAR: 0 });
 
-/* ============================ 결과 계산 ============================ */
+function 입단(g){
+  const 표 = [], 번호들 = 구단들.map((_, t) => new Set([...현역(g).filter(q => q.팀 === t).map(q => q.번호), ...g.결번[t].map(x => x.번호)]));
+  for(const id of g.지명){
+    const p = g.선수[id], 내 = p.팀 === 0 && g.해 >= 1, e = p.추정 ? 지금추정(p) : null; let 번호 = 0; do 번호 = 1 + Math.floor(uni(0, 99)); while(번호들[p.팀].has(번호) && 번호들[p.팀].size < 95); 번호들[p.팀].add(번호);
+    const q = { g: g.다음번호++, 이름: p.이름, 학교: p.학교, 투수: p.투수, 지투수: p.투수, 자리: p.자리, 지자리: p.자리, 유형: p.유형, 선발: p.선발, 팀: p.팀, 팀0: p.팀, 지해: g.해, 순번: p.순번, 번호, 나이: p.나이, 년: 0, 상태: '현역', 역할: 0, 역: '', h: Object.fromEntries(Object.entries(p.h).map(([k, v]) => [k, Math.round(v * 10) / 10])),
+      d: p.진짜.미래.map(v => Math.round(v - p.진짜.fv)), fv: Math.round(p.진짜.fv), c: { a: p.h.현재능력, 한: p.h.잠재력 + (p.h.멘탈 - 50) * 설정.성장.멘탈이한계에주는영향, 이군: 0, 최고: 0, 신: 1 }, 기록: { 키: p.기록.키, 몸무게: p.기록.몸무게, 구속: p.기록.구속 && Math.round(p.기록.구속 * 10) / 10 }, 시즌: [], 통산: 통산틀(), 횟수: [0,0,0,0], 점10: 0, 상: [] };
+    if(e) q.본 = { fv: e.fv, o: e.fv오차, 조사: p.조사, 별: p.별, 메모: p.메모, 거른: p.거른라운드 };
+    if(내) Object.assign(q.본, { 추정: e, 미래: p.진짜.미래.map(v => Math.round(v)), 의견: p.의견.slice(0, 2 + Math.max(0, p.조사 - 1)), 기록: p.기록, 상대: p.상대 });
+    else if(e) q.본.의견 = p.의견.slice(0, 2 + Math.max(0, p.조사 - 1)).map(o => ({ 누구: o.누구, fv: o.fv }));
+    g.명부.push(q); 표.push([q.이름, p.투수 ? p.자리.slice(0, 2) : p.자리, q.팀, q.순번, q.g, 0, 0]);
+  }
+  if(g.해 >= 1) g.기수[g.해] = { 해: g.해, 표, 자리: g.팀자리[0], 차: 0, 등급: null };
+}
+function 한해(q, 해){
+  const c = 설정.사건확률, G = 설정.성장, L = 설정.기준선, N = 설정.노화, h = q.h, k = q.c, y = ++q.년, 살 = 나이(q);
+  const s = { 해, 나이: 살, 사건: [], 역할: 0 }, ev = (x, 글) => s.사건.push({ k: x, 글 });
+  const 속도 = G.최소속도 + (G.최대속도 - G.최소속도) * h.성장속도 / 100, 부상률 = c.부상_약한선수 + (c.부상_튼튼한선수 - c.부상_약한선수) * h.내구성 / 100;
+  k.a += (k.한 - k.a) * 속도 * uni(0.5, 1.5) + gauss(0, G.해마다흔들림);
+  if(살 >= N.시작나이){ const 낙 = (살 - N.시작나이 + 1) * N.해마다 * uni(0.5, 1.5) * (1.3 - h.내구성 * 0.006); k.a -= 낙; k.한 -= 낙; }
+  let 출전 = uni(0.88, 1), 결장 = false;
+  if(chance(부상률)){
+    const 부위 = pick(q.투수 ? ['팔꿈치','어깨','허리'] : ['무릎','햄스트링','손목','발목']);
+    if(chance(c.큰부상비율)){ 결장 = true; k.한 -= uni(2, 8); k.a -= uni(1, 6); ev('큰부상', `${부위} 수술로 시즌을 통째로 쉬었다`); }
+    else { 출전 = uni(0.35, 0.75); k.a -= uni(0, 1.5); ev('부상', `${부위} 부상으로 한동안 자리를 비웠다`); }
+  }
+  if(!결장 && !k.각 && y >= 4 && 살 <= 31 && k.a < L.주전 - 3 && chance(c.늦은각성)){
+    k.각 = 1; k.a += uni(9, 18); k.한 = Math.max(k.한 + uni(3, 10), k.a + 2);
+    ev('각성', pick(q.투수 ? ['새 변화구를 익히더니 전혀 다른 투수가 됐다','팔 각도를 바꾼 뒤 공이 살아났다'] : ['타격 자세를 뜯어고친 뒤 눈을 떴다','남들보다 늦게 타격에 눈을 떴다']));
+  }
+  if(!결장 && !k.변 && y >= 2 && y <= 7 && k.a < L.주전){
+    if(q.투수 && y <= 5 && k.a < L.백업 && chance(c.투수의야수전향)){
+      k.변 = 1; q.투수 = false; q.선발 = false; q.유형 = pick(['장타형','교타형','수비형']); q.자리 = pick(['1루수','좌익수','우익수']); q.d = [0,0,0,0,0,0];
+      k.a -= uni(2, 6); k.한 = clamp(gauss(...설정.선수생성.잠재력), k.a, 92); ev('변경', `투수를 접고 ${조사(q.자리, '으로/로')} 전향했다`);
+    } else if((!q.투수 || q.선발) && chance(c.포지션변경)){
+      k.변 = 1; const up = uni(-2, 5); k.a += up; k.한 += up;
+      if(q.투수){ q.선발 = false; ev('변경', '선발을 포기하고 불펜으로 옮겼다'); }
+      else { const 새 = pick(자리변경[q.자리]); ev('변경', `${q.자리}에서 ${조사(새, '으로/로')} 자리를 옮겼다`); q.자리 = 새; }
+    }
+  }
+  let 힘 = k.a + gauss(0, L.경기력기복);
+  if(!결장 && k.최고 && chance(c.슬럼프_최대 * (100 - h.멘탈) / 100)){ 힘 -= uni(4, 10); ev('슬럼프', pick(['부진이 길어지며 자신감을 잃었다','시즌 내내 슬럼프에서 빠져나오지 못했다'])); }
+  if(!결장) s.역할 = 힘 >= L.스타 ? 3 : 힘 >= L.주전 ? 2 : 힘 >= L.백업 ? 1 : 0;
+  s.투수 = q.투수; s.자리 = q.투수 ? (q.선발 ? '선발' : '불펜') : q.자리; if(결장) s.결장 = true;
+  if(s.역할 > 0){
+    q.투수 ? 투구성적(q, s, 힘, 출전) : 타격성적(q, s, 힘, 출전);
+    if(!k.최고) ev('데뷔', y === 1 ? '첫해부터 1군 무대를 밟았다' : `입단 ${y}년 만에 1군에 데뷔했다`);
+    if(s.역할 === 3 && k.최고 < 3) ev('스타', '리그를 대표하는 선수로 올라섰다');
+    else if(s.역할 === 2 && k.최고 < 2) ev('주전', q.투수 ? (q.선발 ? '선발 한 자리를 꿰찼다' : '필승조에 자리를 잡았다') : '주전 자리를 꿰찼다');
+    k.최고 = Math.max(k.최고, s.역할); k.이군 = 0;
+  } else k.이군++;
+  // 통산과 이정표
+  const T = q.통산; for(const x in T) if(s[x]){ const 전 = T[x]; T[x] = Math.round((T[x] + s[x]) * 10) / 10; for(const [항, 칸, 말] of 이정표) if(항 === x) for(let m = 칸; m <= T[x]; m += 칸) if(m > 전) ev('기록', `통산 ${m}${말}을 달성했다`); }
+  q.횟수[s.역할]++; q.역할 = s.역할; q.역 += 결장 ? 'x' : s.역할;
+  if(y <= 10) q.점10 += [0, 설정.점수.백업시즌, 설정.점수.주전시즌, 설정.점수.스타시즌][s.역할];
+  // 떠나는 때
+  const 오래 = q.횟수[1] + q.횟수[2] + q.횟수[3] >= 4;
+  if(살 >= N.마지막나이 || (살 >= N.은퇴고민나이 && s.역할 <= 1 && !결장 && chance(0.12 + N.은퇴확률_해마다 * (살 - N.은퇴고민나이))) || (살 >= 30 && 오래 && k.이군 >= 2 && chance(0.6))){ q.상태 = '은퇴'; ev('은퇴', `${살}세에 은퇴했다`); }
+  else if(!결장 && s.역할 === 0 && y >= c.방출_시작연차 && k.이군 >= 2 && chance(Math.min(0.8, c.방출_기본 + c.방출_해마다추가 * (y - c.방출_시작연차)))){ q.상태 = '방출'; s.방출 = true; ev('방출', pick(['방출 통보를 받고 유니폼을 벗었다','재계약하지 못하고 팀을 떠났다'])); }
+  if(q.상태 !== '현역') q.끝해 = 해;
+  if(!내사람(q)) q.시즌 = [s]; else q.시즌.push(s);
+  return s;
+}
+const 이정표 = [['안타', 1000, '안타'], ['홈런', 100, '홈런'], ['승', 50, '승'], ['세이브', 100, '세이브'], ['탈삼진', 1000, '탈삼진'], ['도루', 100, '도루']];
+const 수비가치 = { 포수: 9, 유격수: 7, '2루수': 2, '3루수': 2, 중견수: 2, 좌익수: -6, 우익수: -6, '1루수': -10 };
+function 타격성적(q, s, 힘, 출전){
+  const T = 설정.타격, L = 설정.기준선, d = q.d, 차 = 힘 - L.주전, 유형 = q.유형;
+  const 타석 = s.타석 = Math.round(s.역할 >= 2 ? uni(500, 620) * 출전 : uni(90, 290) * 출전);
+  s.볼넷 = 이항(타석, clamp(0.098 + d[2] * 0.0022 + 차 * 0.0011, 0.03, 0.19)); const 타수 = s.타수 = 타석 - s.볼넷;
+  const 실력 = clamp(T.주전타율 + 차 * T.경기력1당타율 + (유형 === '교타형' ? 0.008 : 유형 === '장타형' ? -0.004 : -0.008), 0.18, T.타율상한);
+  s.안타 = clamp(Math.round(타수 * gauss(실력, T.타율운 * Math.sqrt(실력 * (1 - 실력) / 타수))), 0, 타수);
+  const hr = 타수 * T.홈런비율[유형] * clamp(1 + 차 * 0.035, 0.4, 2.1); s.홈런 = clamp(Math.round(gauss(hr, Math.sqrt(hr) * 0.8)), 0, s.안타);
+  s.삼진 = 이항(타수 - s.안타, clamp(0.265 - d[0] * 0.006 - 차 * 0.003 + (유형 === '장타형' ? 0.04 : 0), 0.08, 0.5));
+  const 단장 = s.안타 - s.홈런, 장 = 이항(단장, clamp(0.21 + d[1] * 0.004, 0.08, 0.36)); s.삼루타 = 이항(장, clamp(0.08 + d[3] * 0.006, 0.01, 0.3)); s.이루타 = 장 - s.삼루타;
+  s.도루 = Math.max(0, Math.round((s.안타 + s.볼넷) * clamp(0.055 + d[3] * 0.009, 0, 0.32) * uni(0.6, 1.4)));
+  const woba = 가중출루(s), 수비 = clamp(d[4] * 0.6 + (유형 === '수비형' ? 5 : 0) + gauss(0, 2), -12, 16);
+  s.수비 = Math.round(수비 * 타석 / 600 * 10) / 10; s.WAR = Math.round((타석 * (woba - 리그.wOBA) / 1.2 + 타석 / 600 * (20 + (수비가치[q.자리] || 0) + 수비) + s.도루 * 0.12) / 10 * 10) / 10;
+}
+function 투구성적(q, s, 힘, 출전){
+  const T = 설정.투구, L = 설정.기준선, 선발 = q.선발, d = q.d, 차 = 힘 - L.주전;
+  const ip = s.이닝 = Math.max(5, Math.round((선발 ? (s.역할 >= 2 ? uni(145, 185) : uni(45, 100)) : (s.역할 >= 2 ? uni(52, 74) : uni(22, 50))) * 출전));
+  const 실력 = Math.max(T.평균자책점하한, T.주전평균자책점 - 차 * T.경기력1당평균자책점);
+  s.자책 = Math.max(0, Math.round(실력 * Math.exp(gauss(0, 선발 ? T.선발운 : T.불펜운)) * ip / 9));
+  s.승 = 선발 ? Math.max(0, Math.round(gauss(ip / 17 * clamp(1 + 차 * 0.025, 0.6, 1.6), 1.6))) : Math.floor(uni(0, 6)); s.패 = 선발 ? Math.max(0, Math.round(gauss(ip / 19 * clamp(1 - 차 * 0.02, 0.45, 1.4), 1.5))) : Math.floor(uni(0, 5));
+  s.세이브 = !선발 && 힘 >= 69 ? Math.round(uni(16, 38) * 출전) : 0;
+  const 상대 = Math.round(ip * 4.3), 덜 = 선발 ? 0 : 0.025;
+  s.탈삼진 = 이항(상대, clamp(0.182 + 차 * 0.0048 + (d[0] + d[1]) * 0.0022 + 덜, 0.08, 0.38)); s.내준볼넷 = 이항(상대, clamp(0.09 - d[3] * 0.0022 - 차 * 0.0012, 0.03, 0.16));
+  s.피홈런 = 이항(상대, clamp(0.0245 - 차 * 0.0007, 0.006, 0.05)); const 운 = s.자책 * 9 / ip - 실력;
+  s.피안타 = Math.max(s.피홈런, Math.round(ip / 9 * clamp(9.2 - 차 * 0.09 + 운 * 0.7 + gauss(0, 0.4), 4.5, 13)));
+  s.구속 = Math.round((q.기록.구속 + (q.c.a - q.h.현재능력) * 0.16 + (선발 ? 0 : 1.5) - Math.max(0, s.나이 - 30) * 0.35) * 10) / 10;
+  const f = (13 * s.피홈런 + 3 * s.내준볼넷 - 2 * s.탈삼진) / ip + 리그.FIP상수; s.WAR = Math.round((5.6 - (f + s.자책 * 9 / ip) / 2) * ip / 9 / 10 * 10) / 10;
+}
+const 리그 = { wOBA: 0.322, FIP상수: 3.55 };
+const 가중출루 = s => (0.69 * s.볼넷 + 0.88 * (s.안타 - s.이루타 - s.삼루타 - s.홈런) + 1.25 * s.이루타 + 1.58 * s.삼루타 + 2.03 * s.홈런) / Math.max(1, s.타석);
+const 시즌타율 = s => s.안타 / s.타수, 시즌방어율 = s => s.자책 * 9 / s.이닝;
+// 개수 기록에서 세이버 지표를 계산한다. 한 시즌에도, 통산에도 쓴다
+function 지표(s, 투){
+  if(투){ if(!s.이닝) return null; const 타자 = s.이닝 * 3 + s.피안타 + s.내준볼넷; return { ...s, ERA: 시즌방어율(s), FIP: (13 * s.피홈런 + 3 * s.내준볼넷 - 2 * s.탈삼진) / s.이닝 + 리그.FIP상수, WHIP: (s.피안타 + s.내준볼넷) / s.이닝, Kp: s.탈삼진 / 타자, BBp: s.내준볼넷 / 타자, KBB: (s.탈삼진 - s.내준볼넷) / 타자, BABIP: (s.피안타 - s.피홈런) / Math.max(1, 타자 - s.탈삼진 - s.내준볼넷 - s.피홈런), HR9: s.피홈런 * 9 / s.이닝 }; }
+  if(!s.타석) return null; const 단 = s.안타 - s.이루타 - s.삼루타 - s.홈런, AVG = s.안타 / s.타수, OBP = (s.안타 + s.볼넷) / s.타석, SLG = (단 + 2 * s.이루타 + 3 * s.삼루타 + 4 * s.홈런) / s.타수;
+  return { ...s, AVG, OBP, SLG, OPS: OBP + SLG, ISO: SLG - AVG, BABIP: (s.안타 - s.홈런) / Math.max(1, s.타수 - s.삼진 - s.홈런), Kp: s.삼진 / s.타석, BBp: s.볼넷 / s.타석, wOBA: 가중출루(s), wRC: Math.max(0, Math.round(100 * (1 + (가중출루(s) - 리그.wOBA) / 1.2 / 0.12))) };
+}
+const 결말 = q => { const n = q.횟수, C = 설정.커리어; return n[3] >= C.스타시즌 ? 3 : n[3] + n[2] >= C.주전시즌 ? 2 : n[3] + n[2] + n[1] >= C.백업시즌 ? 1 : 0; };
+const 명예점수 = q => q.통산.WAR + q.상.reduce((s, a) => s + (설정.레거시.상점수[a.k] || 설정.레거시.상점수.부문), 0);
+
+/* ============================ 한 시즌: 성적 → 순위 → 상 → 은퇴와 지도자 → 스카우트 평가 ============================ */
+function 한시즌(g){
+  입단(g); const 해 = g.해, Y = 설정.레거시, 뛴 = 현역(g), 소식 = [], 알림 = (q, k, 글, v) => 소식.push({ g: q.g, k, 글, v });
+  for(const q of 뛴) 한해(q, 해);
+  // 순위
+  const B = 설정.구단성적, 힘 = 구단들.map(() => 0); for(const q of 뛴) 힘[q.팀] += B.역할전력[q.역할];
+  const 평 = 힘.reduce((a, b) => a + b, 0) / 10, 퍼 = Math.sqrt(힘.reduce((a, b) => a + (b - 평) ** 2, 0) / 10) || 1; g.사정 = g.사정.map(v => Math.round((v * B.사정이어짐 + gauss(0, B.구단사정 * Math.sqrt(1 - B.사정이어짐 ** 2))) * 10) / 10);
+  let 승 = 힘.map((v, t) => 72 + Math.tanh((v - 평) / 퍼 / 1.8) * B.승수폭 + g.사정[t] + gauss(0, B.운)); const 남 = 승.reduce((a, b) => a + b, 0) / 10 - 72;
+  승 = 승.map(v => clamp(Math.round(v - 남), 38, 106)); let 덤 = 720 - 승.reduce((a, b) => a + b, 0); while(덤){ const i = Math.floor(rnd() * 10); 승[i] += Math.sign(덤); 덤 -= Math.sign(덤); }
+  const 순위 = [0,1,2,3,4,5,6,7,8,9].sort((a, b) => 승[b] - 승[a] || 힘[b] - 힘[a]); g.순서 = [...순위].reverse(); g.작년승 = 순위.map(t => 승[t]);
+  // 상
+  const 시 = 뛴.filter(q => q.역할 > 0).map(q => [q, q.시즌[q.시즌.length - 1]]), 으뜸 = (l, f) => l.reduce((a, b) => !a || f(b[1]) > f(a[1]) ? b : a, null), 상 = {};
+  const 줌 = (k, x) => { if(!x) return; x[0].상.push({ 해, k }); 상[k] = x[0].g; const e = x[1].사건.find(e => e.k === '상'); if(e) e.글 = e.글.replace(/[을를] 차지했다$/, '') + `, ${조사(수상이름[k], '을/를')} 차지했다`; else x[1].사건.push({ k: '상', 글: `${조사(수상이름[k], '을/를')} 차지했다` }); }, 타 = 시.filter(x => !x[1].투수), 투 = 시.filter(x => x[1].투수);
+  줌('MVP', 으뜸(시, s => s.WAR)); 줌('신인왕', 으뜸(시.filter(([q, s]) => q.c.신 && (s.타석 >= 100 || s.이닝 >= 30)), s => s.WAR));
+  줌('타율', 으뜸(타.filter(x => x[1].타석 >= 설정.타격.규정타석), 시즌타율)); 줌('홈런', 으뜸(타, s => s.홈런)); 줌('도루', 으뜸(타, s => s.도루));
+  줌('다승', 으뜸(투, s => s.승)); 줌('방어율', 으뜸(투.filter(x => x[1].이닝 >= 설정.투구.규정이닝), s => -시즌방어율(s))); 줌('탈삼진', 으뜸(투, s => s.탈삼진)); if(투.some(x => x[1].세이브)) 줌('세이브', 으뜸(투, s => s.세이브));
+  for(const [q, s] of 시) if(s.타석 >= 100 || s.이닝 >= 30) q.c.신 = 0;
+  // 떠난 선수들
+  for(const q of 뛴) if(q.상태 !== '현역'){
+    const 점 = 명예점수(q), s = q.시즌[q.시즌.length - 1];
+    if(점 >= Y.영구결번){ q.결번 = true; g.결번[q.팀].push({ 번호: q.번호, g: q.g, 이름: q.이름, 해 }); s.사건.push({ k: '결번', 글: `등번호 ${q.번호}번이 영구결번이 됐다` }); }
+    if(점 >= Y.명예의전당){ q.전당 = 해; s.사건.push({ k: '전당', 글: '명예의 전당에 이름을 올렸다' }); }
+    if(q.년 >= (내사람(q) ? 5 : 8) && (q.상태 === '은퇴' || 내사람(q)) && q.횟수[1] + q.횟수[2] + q.횟수[3] >= 3 && chance((Y.코치확률 + Y.코치확률_멘탈 * q.h.멘탈) * (q.상태 === '은퇴' ? 1 : 0.6))){ q.지도 = { 역: '코치', 팀: q.팀, 해: 해 + 1, 이력: [[해 + 1, '코치', q.팀]], 승: 0, 패: 0, 우승: 0 }; s.사건.push({ k: '코치', 글: `${구단들[q.팀]} 코치로 새 출발을 한다` }); }
+    delete q.c;
+  }
+  // 감독과 코치
+  const 찾 = new Map(g.명부.map(q => [q.g, q]));
+  구단들.forEach((_, t) => {
+    const m = g.감독[t], 위 = 순위.indexOf(t) + 1, q = m.g ? 찾.get(m.g) : null; m.해++; m.승 += 승[t]; m.패 += 144 - 승[t]; if(위 === 1) m.우승++;
+    if(q){ q.지도.승 += 승[t]; q.지도.패 += 144 - 승[t]; if(위 === 1){ q.지도.우승++; 알림(q, '우승감독', `감독으로 ${구단들[t]}의 우승을 이끌었다`, 7); } }
+    const 늙 = q && Math.floor(q.나이) + 해 - q.지해 + 1 >= Y.지도자은퇴나이;
+    if(늙 || (m.해 >= 2 && 위 >= 8 && chance(Y.감독경질확률)) || (m.해 >= 8 && chance(0.2))){
+      if(q){ q.지도.역 = 늙 ? '은퇴' : '야인'; q.지도.이력.push([해, 늙 ? '지도자 은퇴' : '감독 사임', t]); 알림(q, '사임', `${구단들[t]} 감독에서 물러났다`, 4); }
+      const 후 = g.명부.filter(x => x.지도 && x.지도.역 === '코치' && 해 - x.지도.해 >= Y.감독되기전코치 && x !== q);
+      if(후.length && chance(0.8)){ const w = 후.map(x => (x.지도.팀 === t ? 3 : 1) * (1 + 명예점수(x) / 30)); let z = rnd() * w.reduce((a, b) => a + b, 0), i = 0; while(i < w.length - 1 && (z -= w[i]) > 0) i++;
+        const n = 후[i]; n.지도.역 = '감독'; n.지도.팀 = t; n.지도.이력.push([해 + 1, '감독', t]); g.감독[t] = { 이름: n.이름, g: n.g, 해: 0, 승: 0, 패: 0, 우승: 0 }; 알림(n, '감독', `${구단들[t]} 감독이 됐다`, 7); }
+      else g.감독[t] = 새감독();
+    }
+  });
+  for(const q of g.명부) if(q.지도 && q.지도.역 === '코치' && (Math.floor(q.나이) + 해 - q.지해 + 1 >= Y.지도자은퇴나이 || (해 - q.지도.해 >= 6 && chance(0.12)))){ q.지도.역 = '은퇴'; q.지도.이력.push([해, '지도자 은퇴', q.지도.팀]); }
+  // 소식
+  const 무게 = { 전당: 9, 결번: 8, 상: 5, 스타: 5, 각성: 5, 코치: 4, 은퇴: 4, 기록: 4, 큰부상: 3, 방출: 2, 변경: 2, 주전: 3, 데뷔: 2, 부상: 1, 슬럼프: 1 };
+  for(const q of 뛴) for(const e of q.시즌[q.시즌.length - 1].사건) if(내사람(q) || 무게[e.k] >= 4) 알림(q, e.k, e.글, (무게[e.k] || 1) + (e.글.startsWith('MVP') ? 2 : 0) + (q.본 && q.본.별 ? 1.5 : 0));
+  // 스카우트 평가
+  let 고과 = 0, 결산 = null;
+  if(해 >= 1){
+    for(const n in g.기수) if(해 - n < 10){ const r = 기수평가(g, +n), 전 = g.기수[n].차; 고과 += r.차이 - 전; g.기수[n].차 = r.차이;
+      if(해 - n === 9){ const 한 = g.기수[n]; 한.등급 = r.등급; 한.점수 = r.점수; 한.기대 = r.기대; 결산 = +n;
+        for(const q of g.명부) if(q.지해 === +n && q.본 && q.본.의견) for(const o of q.본.의견){ const u = g.스카우트[o.누구]; u.수++; u.합 += o.fv - q.fv; u.절 += Math.abs(o.fv - q.fv); }
+        한.놓친 = 놓친스타(g, +n).slice(0, 5).map(q => q.g); } }
+    const S = 설정.신뢰; g.신뢰 = Math.round(clamp(g.신뢰 + (50 - g.신뢰) * S.제자리로 + 고과 * S.한점당, 0, 100));
+    const 이름칸 = k => { const q = 상[k] && 찾.get(상[k]); return q ? [q.g, q.이름, q.팀] : null; };
+    g.연표[해] = { 순위, 승: g.작년승, 내순위: 순위.indexOf(0) + 1, 고과: Math.round(고과), 신뢰: g.신뢰, 상: Object.fromEntries(Object.keys(상).map(k => [k, 이름칸(k)])), 일: 소식.filter(x => 내사람(찾.get(x.g)) && x.v >= 4).sort((a, b) => b.v - a.v).slice(0, 6).map(x => [x.g, 찾.get(x.g).이름, x.글]) };
+  }
+  g.올해 = { 해, 소식: 소식.sort((a, b) => b.v - a.v).filter((x, i, l) => 내사람(찾.get(x.g)) || l.slice(0, i).filter(z => !내사람(찾.get(z.g))).length < 12), 고과: Math.round(고과), 결산, 순위 };
+  정리(g); g.단계 = '시즌'; g.rs = 씨앗;
+}
+// 지명 기록표에 결과를 적고, 남길 것이 없는 다른 구단 선수는 명부에서 뺀다
+function 정리(g){
+  const 칸 = new Map(); for(const n in g.기수) for(const x of g.기수[n].표) 칸.set(x[4], x);
+  g.명부 = g.명부.filter(q => { const x = 칸.get(q.g); if(x){ x[5] = 결말(q); x[6] = Math.round(q.통산.WAR * 10) / 10; }
+    if(q.상태 === '현역' || 내사람(q) || q.전당 || q.결번 || (q.지도 && q.지도.역 !== '은퇴') || q.통산.WAR >= 25 || q.상.length >= 2 || (q.지해 >= 1 && g.해 - q.지해 < 10 && 결말(q) >= 2)) return true;
+    return !!(g.올해 && g.올해.소식.some(z => z.g === q.g)); });
+}
+
+/* ============================ 스카우트 평가 ============================ */
 const 기대점수 = 순번 => 설정.등급.기대바닥 + 설정.등급.기대높이 * Math.pow(설정.등급.기대감소율, 순번 - 1);
-// 같은 자리에 여러 명을 뽑았으면 커리어가 좋은 선수부터 빈자리를 채운다
-function 자리배수(g, 팀, 내것){
-  const m = new Map();
-  for(const k of 묶음들) 내것.filter(p => 묶음(p) === k).sort((a, b) => b.점수 - a.점수).forEach((p, i) => {
-    const t = g.팀자리[팀]; m.set(p, i >= t.수[k] ? 설정.빈자리.넘친선수배수 : t.급한 === k ? 설정.빈자리.급한자리배수 : 1); });
-  return m;
+// 한 해에 뽑은 6명을 10년째까지 평가한다. 같은 자리에 여러 명을 뽑았으면 잘한 선수부터 빈자리를 채운다
+function 기수평가(g, 해, 팀 = 0){
+  const 자리 = g.기수[해].자리, 내것 = g.명부.filter(q => q.지해 === 해 && q.팀0 === 팀).sort((a, b) => a.순번 - b.순번), 배수 = new Map(), 묶 = q => 묶음({ 투수: q.지투수, 자리: q.지자리 });
+  for(const k of 묶음들) 내것.filter(q => 묶(q) === k).sort((a, b) => b.점10 - a.점10).forEach((q, i) => 배수.set(q, i >= 자리.수[k] ? 설정.빈자리.넘친선수배수 : 자리.급한 === k ? 설정.빈자리.급한자리배수 : 1));
+  const 년 = clamp(g.해 - 해 + (g.단계 === '시즌' ? 1 : 0), 0, 10), 진 = g.기수[해].등급 ? 1 : 설정.신뢰.진척[Math.max(0, clamp(g.해 - 해 + 1, 1, 10) - 1)];
+  const 점수 = Math.round(내것.reduce((s, q) => s + q.점10 * 배수.get(q), 0)), 기대 = 내것.reduce((s, q) => s + 기대점수(q.순번), 0) * 진;
+  return { 내것, 배수, 년, 점수, 기대: Math.round(기대), 차이: 점수 - 기대, 등급: 설정.등급.기준.find(x => 점수 - 기대 >= x[1])[0] };
 }
-function 등급매기기(g, 팀 = 0){
-  const 내것 = g.선수.filter(p => p.팀 === 팀).sort((a, b) => a.순번 - b.순번), 배수 = 자리배수(g, 팀, 내것);
-  const 점수 = Math.round(내것.reduce((s, p) => s + p.점수 * 배수.get(p), 0)), 기대 = 내것.reduce((s, p) => s + 기대점수(p.순번), 0);
-  return { 내것, 배수, 점수, 기대, 차이: 점수 - 기대, 등급: 설정.등급.기준.find(x => 점수 - 기대 >= x[1])[0] };
+const 놓친스타 = (g, 해) => g.명부.filter(q => q.지해 === 해 && q.팀0 !== 0 && 결말(q) === 3 && q.본 && q.본.거른).sort((a, b) => b.통산.WAR - a.통산.WAR);
+const 신뢰말 = v => v >= 80 ? '전설' : v >= 65 ? '굳은 신임' : v >= 45 ? '무난' : v >= 30 ? '눈치가 보임' : '자리가 위태로움';
+const 정답공개 = (g, q) => q.상태 !== '현역' || q.년 >= 10;   // 진짜 능력은 10년이 지나거나 유니폼을 벗은 뒤에만 보여준다
+
+// 조사를 맡기면 추정치가 좋은 선수부터 나눠 쓴다
+const 추천값 = (g, p) => 지금추정(p).fv + ({ 급함: 3.5, 빈자리: 0, 넘침: -8 })[자리상태(g, 0, 묶음(p))];
+function 조사맡기기(g){
+  const 줄 = () => 남은선수(g).sort((a, b) => 추천값(g, b) + (b.별 ? 20 : 0) - 추천값(g, a) - (a.별 ? 20 : 0));
+  for(const [몇, 까지] of [[18, 1], [8, 2], [8, 3], [60, 1], [60, 2]]) for(const p of 줄().slice(0, 몇)) if(p.조사 < 까지) 조사하기(g, p.id);
 }
-const 놓친스타 = g => g.선수.filter(p => p.팀 !== 0 && p.결말 === 3 && p.거른라운드 !== null).sort((a, b) => b.점수 - a.점수);
+const 추천 = (g, 몇 = 5) => { const l = 남은선수(g).sort((a, b) => 추천값(g, b) - 추천값(g, a)), 답 = l.slice(0, 몇), 급 = l.find(p => 자리상태(g, 0, 묶음(p)) === '급함'); if(급 && !답.includes(급)) 답[답.length - 1] = 급; return 답; };
+
 const 시즌성적 = s => s.역할 === 0 ? (s.결장 ? '시즌 결장' : '2군') : s.투수
   ? `${시즌방어율(s).toFixed(2)} · ${이닝글(s.이닝)} · ${s.세이브 ? s.세이브 + '세이브' : s.승 + '승'}`
   : `${타율글(시즌타율(s))} · ${s.홈런}홈런 · ${s.타석}타석`;
-function 통산글(p){
-  const t = p.통산, a = [];
-  if(t.이닝) a.push(`평균자책점 ${(t.자책 * 9 / t.이닝).toFixed(2)}, ${이닝글(t.이닝)}, ${t.승}승` + (t.세이브 ? ` ${t.세이브}세이브` : ''));
+function 통산글(q){
+  const t = q.통산, a = [];
+  if(t.이닝) a.push(`평균자책점 ${(t.자책 * 9 / t.이닝).toFixed(2)}, ${이닝글(Math.round(t.이닝))}, ${t.승}승` + (t.세이브 ? ` ${t.세이브}세이브` : ''));
   if(t.타수) a.push(`타율 ${타율글(t.안타 / t.타수)}, ${t.안타}안타, ${t.홈런}홈런`);
   return a.join(' / ') || '1군 기록 없음';
 }
+// 역대 순위: 명부에 남은 모든 사람 가운데
+const 역대 = (g, k, 몇 = 10) => g.명부.filter(q => q.통산[k] > 0).sort((a, b) => b.통산[k] - a.통산[k]).slice(0, 몇);
 
+/* ============================ 저장: 작게 접어서 적는다 ============================ */
+const 접을것 = ['통산','h','c'];
+function 저장글(g){
+  const 열 = {}; for(const k of 접을것) 열[k] = k === '통산' ? Object.keys(통산틀()) : k === 'h' ? ['현재능력','잠재력','멘탈','내구성','성장속도'] : ['a','한','이군','최고','신','각','변'];
+  return JSON.stringify({ ...g, 명부: g.명부.map(q => { const o = { ...q }; for(const k of 접을것) if(o[k]) o[k] = 열[k].map(x => o[k][x] || 0); return o; }), 열 }, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
+}
+function 저장풀기(글){
+  const g = JSON.parse(글); if(!g || g.v !== 4 || !Array.isArray(g.명부) || !Array.isArray(g.선수) || !g.열 || !Number.isInteger(g.해)) throw Error('저장 파일이 아닙니다');
+  for(const q of g.명부) for(const k of 접을것) if(q[k]) q[k] = Object.fromEntries(q[k].map((v, i) => [g.열[k][i], v]));
+  delete g.열; return g;
+}
 </script>
 <style>
 /* 토큰 (DESIGN.md 3장). 테마는 <html data-theme="A|B|C">로 바꿉니다 */
@@ -617,6 +771,21 @@ th .face{display:inline-block}
 .then{display:flex;gap:8px;align-items:center}.then>div{margin-left:6px}
 .nw{display:flex;gap:10px;align-items:center}.tall td{height:54px}
 .hls{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px 26px}.hl{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line-soft)}.hl .num{font-size:16px;white-space:nowrap}
+/* 역사와 시즌 */
+.btn{display:flex;align-items:center;justify-content:center;border:1px solid var(--line-strong);border-radius:var(--radius);min-height:40px;padding:6px 12px;cursor:pointer;text-align:center}.btn:focus-within{outline:2px solid var(--pole);outline-offset:2px}
+.btns2{display:grid;gap:8px;max-width:420px;margin:12px 0}
+.slots{display:grid;gap:8px}.slots h3{margin:0}.slot{display:flex;gap:8px}.slot button:first-child{flex:1;min-height:52px;line-height:1.35}
+.tabs.flat{margin:0 -14px}
+.pickc{display:grid;grid-template-columns:60px 1fr 70px;gap:9px;align-items:center;width:100%;text-align:left;padding:6px 8px;border-color:var(--line);line-height:1.4}.pickc b{font-size:15px}.pickc .pb>b:first-child{font-size:18px}.pickc.on{border-color:var(--chalk);background:var(--row-on);font-weight:400}.picks{display:grid;gap:6px}.pros{color:var(--chalk-2);font-size:14px}
+.pr.hum{grid-template-columns:58px 1fr 86px}.pr.hum .ps{white-space:normal;font-size:14px}.pr.hum .pv>.num{font-size:18px}
+.trail{display:flex;gap:2px;align-items:flex-end;height:15px;margin:3px 0;max-width:260px}.trail i{flex:0 1 10px;background:var(--line);height:3px}.trail .r1{height:6px;background:var(--line-strong)}.trail .r2{height:10px;background:var(--chalk-2)}.trail .r3{height:15px;background:var(--chalk)}.trail .rx{background:var(--pole)}
+.yearbox{display:grid;grid-template-columns:1fr 1.3fr;gap:18px;background:var(--scoreboard);border:1px solid var(--line);padding:12px 14px}.yearbox .num{font-size:18px}
+.meter{height:8px;background:var(--line-soft);margin:6px 0 4px}.meter i{display:block;height:100%;background:var(--chalk)}
+.grade.mid2{font-size:76px}.names{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}.names .link{min-height:30px;font-weight:700}
+.names>span{white-space:nowrap}.cls{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;padding:0}.cls .g2{font-size:36px;font-weight:700;line-height:1}
+.news .nw,.tall tr[data-a]{cursor:pointer}.hl.mine{background:var(--row-on)}
+.stats th:first-child,.stats td:first-child{position:sticky;left:0;z-index:1;background:var(--field);border-right:1px solid var(--line)}.stats th:first-child{background:var(--scoreboard);z-index:3}.stats tr.on td:first-child{background:var(--row-on)}
+.stats .box,.box:has(.stats){max-height:75vh}
 /* 주사위 */
 .roll{width:100%;max-width:640px;margin:0 auto}.die{width:132px;height:132px;margin:26px auto;border:3px solid var(--chalk);background:var(--scoreboard);border-radius:var(--radius);font:700 92px/126px var(--font-num);text-align:center;font-variant-numeric:tabular-nums}.die.wait{color:var(--chalk-3)}
 /* 휴대폰 목록 */
@@ -642,7 +811,7 @@ th .face{display:inline-block}
  .report .mid{padding-bottom:0}.report .side{border-top:0;padding-top:0;background:var(--field)}.side>.sec:first-child{border-top:1px solid var(--line);padding-top:16px}
 }
 @media(min-width:720px){.fvbox{text-align:right}
- .top{display:flex;align-items:center}.top1{flex:1;order:2}.nav{order:1;padding-left:6px}.nav button{padding:4px 16px;white-space:nowrap}.top1 .ttl{display:none}
+ .top{display:flex;align-items:center}.top1{flex:1;order:2}.nav{order:1;padding-left:6px}.nav button{padding:4px 16px;white-space:nowrap}.top1 .ttl{order:-1}
  .report{display:grid;grid-template-columns:236px 1fr}
  .report .list{display:block;position:sticky;top:48px;width:auto;height:calc(100vh - 48px);z-index:1;grid-row:1/3}
  .report .side{grid-column:2}.only-s{display:none!important}
@@ -663,12 +832,12 @@ th .face{display:inline-block}
    이름으로 얼굴을 정하므로 같은 선수는 언제나 같은 얼굴입니다. 얼굴형과 어깨는 실제 키, 몸무게를 따릅니다.
    표정과 생김새에는 능력 힌트가 없습니다. 기분: 0 보통, 1 웃음, -1 시무룩 / 프로: 구단 모자 / 맨머리: 모자를 벗음 */
 const 구단색 = ['#2F6DB5','#B4552D','#5B7F3A','#6A55A8','#C2873A','#A83E4E','#2E7F7A','#7A6248','#3E6E96','#B8683F'];
-function 얼굴(p, { 기분 = 0, 프로 = false, 맨머리 = false, 크기 = 56 } = {}){
+function 얼굴(p, { 기분 = 0, 프로 = false, 맨머리 = false, 늙음 = false, 크기 = 56 } = {}){
   let h = 7; for(const c of p.이름 + p.학교) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const R = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const U = (a, b) => a + (b - a) * R(), P = a => a[Math.floor(R() * a.length)], n = v => v.toFixed(1);
   const 체격 = clamp((p.기록.몸무게 / (p.기록.키 / 100) ** 2 - 19) / 9, 0, 1);
-  const 살 = P(['#F3CFAE','#EBC09A','#DDAA80','#CE9870','#F0C8A4']), 먹 = '#1C1A18', 털 = P(['#1C1A18','#2A211C','#3A2B22']);
+  const 살 = P(['#F3CFAE','#EBC09A','#DDAA80','#CE9870','#F0C8A4']), 먹 = '#1C1A18', 검은털 = P(['#1C1A18','#2A211C','#3A2B22']), 털 = 늙음 ? '#8B8A85' : 검은털;
   const 학교색 = P(['#B23A3A','#2C5A92','#2F7048','#6B4A8E','#C07A2A','#33434E']), 색 = 프로 && p.팀 !== null ? 구단색[p.팀] : 학교색, 글자 = (프로 && p.팀 !== null ? 구단들[p.팀] : p.학교)[0];
   const w = 18 + 체격 * 9 + U(-1.5, 2.5), 턱 = U(0.35, 1.05), H = U(27, 38) - 체격 * 3, 귀 = U(4, 9), 눈높이 = 50, 입높이 = 47 + H * 0.66;
   const 눈폭 = w * U(0.36, 0.52), 눈 = P(['점','가는','동그란','졸린','큰','치켜']), 코 = P(['ㄴ','공','긴','세모','넓은']), 코크 = U(0.8, 1.6), 눈썹 = U(1.8, 5), 기울 = U(-3, 3.5), 입 = P(['일자','삐죽','이빨','작은','벌린']), 머리 = P(['짧은','앞머리','곱슬','민']);
@@ -687,22 +856,38 @@ function 얼굴(p, { 기분 = 0, 프로 = false, 맨머리 = false, 크기 = 56 
   ${프로 ? `<path d="M${n(50 - w * 0.55)} ${n(46 + H * 0.86)}q${n(w * 0.55)} 7 ${n(w * 1.1)} 0" fill="none" stroke="${털}" stroke-width="4" opacity=".22"/>` : ''}<path d="M${n(50 - w + 0.5)} 38v9M${n(50 + w - 0.5)} 38v9" stroke="${털}" stroke-width="4"/>${주근깨 ? [-1, 1].map(s => [0, 3, 6].map(d => `<circle cx="${n(50 + s * (눈폭 + d - 2))}" cy="${58 + d % 2 * 2}" r=".9" fill="#9A5F3C"/>`).join('')).join('') : ''}${아이블랙 && !맨머리 ? [-1, 1].map(s => 줄(`M${n(50 + s * 눈폭 - 4)} 57h8`, 3)).join('') : ''}${점 ? `<circle cx="${n(50 + w * 0.5)}" cy="${n(y - 3)}" r="1.4" fill="${먹}"/>` : ''}${반창고 ? `<rect x="${n(50 - w * 0.75)}" y="60" width="9" height="4" rx="1.5" fill="#F7E3C8" stroke="${먹}" transform="rotate(-18 ${n(50 - w * 0.6)} 62)"/>` : ''}
   ${눈그림(50 - 눈폭)}${눈그림(50 + 눈폭)}${안경 ? `<circle cx="${n(50 - 눈폭)}" cy="50" r="7" fill="none" ${선}/><circle cx="${n(50 + 눈폭)}" cy="50" r="7" fill="none" ${선}/>${줄(`M${n(50 - 눈폭 + 7)} 50H${n(50 + 눈폭 - 7)}`)}` : ''}${줄(`M${n(50 - 눈폭 - 5)} ${n(43.5 - 기울 + (기분 < 0 ? 3 : 0))}L${n(50 - 눈폭 + 4)} ${n(43.5 + 기울 - (기분 < 0 ? 3 : 0))}M${n(50 + 눈폭 - 4)} ${n(43.5 + 기울 - (기분 < 0 ? 3 : 0))}L${n(50 + 눈폭 + 5)} ${n(43.5 - 기울 + (기분 < 0 ? 3 : 0))}`, 눈썹, 털)}${코그림}${입그림}${모자}${도구}</svg>`;
 }
-// 그해 처지에 맞는 얼굴: 스타와 주전은 웃고, 재활과 방출은 시무룩하다
-const 해얼굴 = (p, s, 크기) => 얼굴(p, { 프로: true, 크기, 맨머리: !s, 기분: !s || s.결장 || s.방출 ? -1 : s.역할 >= 2 ? 1 : 0 });
-const 끝얼굴 = (p, 크기) => 얼굴(p, { 프로: true, 크기, 맨머리: p.시즌.length < 10 || !!p.시즌[9].방출, 기분: p.결말 >= 2 ? 1 : p.결말 === 1 ? 0 : -1 });
-
 /* ============================ 화면 (브라우저에서만 실행) ============================ */
 if(typeof document !== 'undefined'){
-const 저장키 = 'scout-board-v3', 테마키 = 'scout-theme', $app = document.getElementById('app');
+const 테마키 = 'scout-theme', 상세키 = 'scout-detail', $app = document.getElementById('app'), 칸수 = 3;
 const 테마들 = { A: '전광판', B: '기록지', C: '야간' };
-let G = null, 저장됨 = true, 화면 = '표지', 확인중 = null, 보는해 = 1, 자동 = true, 타이머 = null, 카드주소 = null;
-let 필터 = '전체', 보기 = '능력', 모음 = '', 정렬 = { k: '성적', d: -1 }, 고른 = [], 보는선수 = 0, 서랍 = false, 설명 = null, 후보 = null, 확률 = null, 확률때 = -1, 탭 = '요약', 새자료 = null, 굴리는중 = false;
+let G = null, 칸 = 1, 목차 = {}, 저장됨 = true, 화면 = '표지', 이전화면 = '보드', 확인중 = null, 카드주소 = null, 안내 = '', 명부바뀜 = true;
+let 필터 = '전체', 보기 = '능력', 모음 = '', 정렬 = { k: '성적', d: -1 }, 고른 = [], 보는선수 = 0, 서랍 = false, 설명 = null, 후보 = null, 확률 = null, 확률때 = '', 탭 = '요약', 새자료 = null, 굴리는중 = false;
+let 보는사람 = 0, 돌아갈 = '역사', 리그탭 = '순위', 역사탭 = '선수', 사람필터 = '전체', 사람정렬 = '최근', 연기수 = null, 순위정렬 = { k: 'WAR', d: -1 }, 규정만 = true, 전체명단 = false;
 const 폰 = () => matchMedia('(max-width:719px)').matches;
 const 스크롤 = {}, 띠기억 = {}, 쪽위치 = {};
-const 저장소 = { 읽기(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, 쓰기(k, v){ try{ localStorage.setItem(k, v); return true; }catch(e){ return false; } } };
-const 저장 = () => { 저장됨 = 저장소.쓰기(저장키, JSON.stringify(G)); };
-function 불러오기(){ try{ const g = JSON.parse(저장소.읽기(저장키)); return g && g.v === 3 ? g : null; }catch(e){ return null; } }
-let 테마 = 테마들[저장소.읽기(테마키)] ? 저장소.읽기(테마키) : 'A'; document.documentElement.dataset.theme = 테마;
+const 작은저장 = { 읽기(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, 쓰기(k, v){ try{ localStorage.setItem(k, v); return true; }catch(e){ return false; } } };
+
+/* ---------- 저장 창고: 브라우저의 IndexedDB에 넣고, 막혀 있으면 localStorage를 씁니다 ---------- */
+const 창고 = { db: null,
+  열기: () => new Promise(ok => { try{ const r = indexedDB.open('scout-legacy', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => { 창고.db = r.result; ok(); }; r.onerror = r.onblocked = () => ok(); }catch(e){ ok(); } }),
+  읽기: k => 창고.db ? new Promise(ok => { const r = 창고.db.transaction('s').objectStore('s').get(k); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => ok(null); }) : Promise.resolve(작은저장.읽기('scout-legacy:' + k)),
+  쓰기: 묶 => 창고.db ? new Promise(ok => { try{ const t = 창고.db.transaction('s', 'readwrite'), s = t.objectStore('s'); for(const k in 묶) 묶[k] === null ? s.delete(k) : s.put(묶[k], k); t.oncomplete = () => ok(true); t.onerror = t.onabort = () => ok(false); }catch(e){ ok(false); } })
+    : Promise.resolve(Object.entries(묶).every(([k, v]) => { if(v === null){ try{ localStorage.removeItem('scout-legacy:' + k); return true; }catch(e){ return false; } } return 작은저장.쓰기('scout-legacy:' + k, v); })) };
+// 선수 명부는 크지만 시즌이 끝날 때만 바뀌므로 따로 적는다
+function 저장(){
+  if(!G) return; const 다 = 저장글(명부바뀜 ? G : { ...G, 명부: [] }), 묶 = {}, 내 = G.명부.filter(내사람);
+  if(명부바뀜){ const o = JSON.parse(다); 묶[칸 + ':명부'] = JSON.stringify(o.명부); o.명부 = []; 묶[칸 + ':본'] = JSON.stringify(o); 명부바뀜 = false; } else 묶[칸 + ':본'] = 다;
+  목차[칸] = { 해: G.해, 신뢰: G.신뢰, 뽑음: 내.length, 전당: 내.filter(q => q.전당).length, 굴림: G.굴림 }; 묶['목차'] = JSON.stringify(목차);
+  창고.쓰기(묶).then(ok => { if(!ok) 명부바뀜 = true; if(ok !== 저장됨){ 저장됨 = ok; 그리기(); } });
+}
+async function 불러오기(n){
+  const [본, 명] = await Promise.all([창고.읽기(n + ':본'), 창고.읽기(n + ':명부')]); if(!본 || !명) return null;
+  try{ const o = JSON.parse(본); o.명부 = JSON.parse(명); return 저장풀기(JSON.stringify(o)); }catch(e){ return null; }
+}
+// 밖에서 온 파일은 글자를 씻어서 쓴다
+const 씻기 = v => typeof v === 'string' ? v.replace(/[<>"'`&]/g, '') : Array.isArray(v) ? v.map(씻기) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [씻기(k), 씻기(x)])) : v;
+let 테마 = 테마들[작은저장.읽기(테마키)] ? 작은저장.읽기(테마키) : 'A'; document.documentElement.dataset.theme = 테마;
+let 상세 = 작은저장.읽기(상세키) === '1';
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 /* ---------- 표시 형식 ---------- */
@@ -739,16 +924,16 @@ const 이름칸 = p => `<td class="l"><span class="nm">${별버튼(p)}<button cl
 const 자리표시 = p => { const s = 자리상태(G, 0, 묶음(p)); return s === '급함' ? '<span class="warn">급한 자리</span>' : s === '넘침' ? '충분한 자리' : '필요한 자리'; };
 
 /* ---------- 공통 틀 ---------- */
+const 화면들 = () => ({ 표지, 순번: 순번화면, 보드: 보드화면, 리포트: 리포트화면, 드래프트: 드래프트화면, 시즌: 시즌화면, 리그: 리그화면, 역사: 역사화면, 인물: 인물화면 });
 function 그리기(맨위){
-  clearTimeout(타이머);
   document.querySelectorAll('[data-scroll]').forEach(e => 스크롤[e.dataset.scroll] = [e.scrollLeft, e.scrollTop]);
   document.querySelectorAll('[data-band]').forEach(e => 띠기억[e.dataset.band] = [e.style.left, e.style.width]);
   document.querySelectorAll('[data-mark]').forEach(e => 띠기억['m' + e.dataset.mark] = e.style.left);
   const y = scrollY, f = document.activeElement && document.activeElement.dataset ? { ...document.activeElement.dataset } : {};
-  const 이름 = 화면 === '표지' ? '표지' : G.굴림 < 2 ? '순번' : G.단계 === '시즌' || G.단계 === '결과' ? G.단계 : 화면;
-  document.body.classList.remove('menu');
-  $app.innerHTML = { 표지, 순번: 순번화면, 보드: 보드화면, 리포트: 리포트화면, 드래프트: 드래프트화면, 시즌: 시즌화면, 결과: 결과화면 }[이름]();
-  if(!저장됨 && 화면 !== '표지') $app.insertAdjacentHTML('beforeend', '<p class="wrap warn">이 브라우저에서는 자동 저장이 막혀 있습니다. 창을 닫으면 진행 상황이 사라집니다.</p>');
+  if(화면 !== '표지' && !G) 화면 = '표지';
+  const 이름 = 화면 === '표지' ? '표지' : G.굴림 < 2 ? '순번' : 화면;
+  document.body.classList.remove('menu'); $app.innerHTML = 화면들()[이름]();
+  if(!저장됨 && 화면 !== '표지') $app.insertAdjacentHTML('beforeend', '<p class="wrap warn">이 브라우저에서는 자동 저장이 막혀 있습니다. 역사의 보관에서 파일로 저장해 두세요.</p>');
   document.querySelectorAll('[data-scroll]').forEach(e => { const s = 스크롤[e.dataset.scroll]; if(s){ e.scrollLeft = s[0]; e.scrollTop = s[1]; } });
   scrollTo(0, 맨위 ? 0 : y);
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -757,20 +942,22 @@ function 그리기(맨위){
     document.querySelectorAll('[data-mark]').forEach(e => { const b = 띠기억['m' + e.dataset.mark]; if(b && b !== e.style.left) e.animate([{ left: b }, { left: e.style.left }], o); });
   }
   if(f.a){ const b = [...$app.querySelectorAll('[data-a]')].find(e => e.dataset.a === f.a && e.dataset.v === f.v); if(b) b.focus({ preventScroll: true }); }
-  if(이름 === '시즌' && 자동 && G.본연차 < 10) 타이머 = setTimeout(() => { G.본연차++; 보는해 = G.본연차; 저장(); 그리기(true); }, 설정.기본.시즌자동넘김초 * 1000);
-  if(이름 === '결과') 카드붙이기();
+  if(document.getElementById('card')) 카드붙이기();
 }
 const 테마버튼 = () => `<button data-a="테마" aria-label="화면 색 바꾸기. 지금은 ${테마들[테마]}">색: ${테마들[테마]}</button>`;
-const 상단 = 제목 => { const 메뉴 = G.단계 === '조사' || G.단계 === '지명'; document.body.classList.toggle('menu', 메뉴);
-  return `<header class="top"><div class="top1"><b class="${메뉴 ? 'ttl' : ''}">${제목}</b><span class="pt">${G.단계 === '조사' ? `<span class="lab">조사 포인트</span> <span class="num">${G.포인트}</span>` : G.단계 === '지명' && G.지명.length < 총지명() ? `<span class="lab">${라운드(G)}라운드</span> <span class="num">${G.지명.length + 1}순위</span>` : ''}</span>${테마버튼()}</div>
-  ${메뉴 ? `<nav class="nav">${[['보드','유망주 보드'],['리포트','선수 리포트'],['드래프트','드래프트 룸']].map(([k, t]) => `<button data-a="화면" data-v="${k}" ${화면 === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>` : ''}</header>`; };
-// 작년 순위 정하기: 주사위 한 번으로 우리 팀 순위와 지명 순서가 정해진다
+const 메뉴들 = () => G.단계 === '시즌' ? [['시즌','시즌'],['리그','리그'],['역사','역사']] : [['보드','유망주'],['드래프트','드래프트'],['리그','리그'],['역사','역사']];
+const 지금메뉴 = () => 화면 === '리포트' ? '보드' : 화면 === '인물' ? 돌아갈 : 화면;
+const 상단 = 제목 => { document.body.classList.add('menu');
+  return `<header class="top"><div class="top1"><b class="ttl">${제목}</b><span class="pt">${G.단계 === '조사' ? `<span class="lab">조사 포인트</span> <span class="num">${G.포인트}</span>` : G.단계 === '지명' && G.지명.length < 총지명() ? `<span class="lab">${라운드(G)}라운드</span> <span class="num">${G.지명.length + 1}순위</span>` : ''}</span><button data-a="상세" aria-pressed="${상세}" class="${상세 ? 'on' : ''}">상세 ${상세 ? '켬' : '끔'}</button></div>
+  <nav class="nav">${메뉴들().map(([k, t]) => `<button data-a="화면" data-v="${k}" ${지금메뉴() === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav></header>`; };
+const 작은탭 = (a, 지금, l) => `<div class="tabs flat" role="tablist">${l.map(x => `<button role="tab" aria-selected="${지금 === x}" data-a="${a}" data-v="${x}">${x}</button>`).join('')}</div>`;
+// 첫해 순위 정하기: 주사위 한 번으로 우리 팀 순위와 지명 순서가 정해진다. 다음 해부터는 실제 시즌 순위를 쓴다
 function 순번화면(){
   const 위 = 작년순위(G, 0), 차례 = G.순서.indexOf(0) + 1, 후 = G.굴림 === 1, 표 = [...G.순서].reverse();
-  return `<header class="top"><div class="top1"><b>${구단들[0]}</b><span class="pt"></span>${테마버튼()}</div></header><main class="wrap roll"><h2>${후 ? `작년 우리 팀은 ${위}위였습니다` : '작년에 우리 팀은 몇 위였을까요?'}</h2>
-  <p class="txt">${후 ? `그래서 매 라운드 <b>${차례}번째</b>로 지명합니다.` : '순위가 낮은 팀부터 먼저 지명합니다. 주사위는 한 번만 굴립니다.'}</p>
+  return `<header class="top"><div class="top1"><b>${구단들[0]}</b><span class="pt"></span></div></header><main class="wrap roll"><h2>${후 ? `작년 우리 팀은 ${위}위였습니다` : '작년에 우리 팀은 몇 위였을까요?'}</h2>
+  <p class="txt">${후 ? `그래서 올해는 매 라운드 <b>${차례}번째</b>로 지명합니다. 내년부터는 실제 시즌 순위로 정해집니다.` : '순위가 낮은 팀부터 먼저 지명합니다. 주사위는 첫해에 한 번만 굴립니다.'}</p>
   <div class="die ${후 ? '' : 'wait'}" id="die" aria-live="polite">${후 ? 위 : '?'}</div>
-  ${후 ? `<div class="box"><table><thead><tr><th class="l">작년 순위</th><th class="l">구단</th><th>승</th><th>패</th><th>지명</th></tr></thead><tbody>${표.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]}</td><td>${G.작년승[i]}</td><td>${144 - G.작년승[i]}</td><td>${10 - i}번째</td></tr>`).join('')}</tbody></table></div><p class="lab" style="margin-top:8px">뒤에서 뽑는다고 불리하지 않습니다. 스카우트 등급은 지명 순서에 맞는 기대치와 비교해 매깁니다.</p>` : ''}</main>
+  ${후 ? `<div class="box"><table><thead><tr><th class="l">작년 순위</th><th class="l">구단</th><th>승</th><th>패</th><th>지명</th></tr></thead><tbody>${표.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]}</td><td>${G.작년승[i]}</td><td>${144 - G.작년승[i]}</td><td>${10 - i}번째</td></tr>`).join('')}</tbody></table></div><p class="lab" style="margin-top:8px">뒤에서 뽑는다고 불리하지 않습니다. 평가는 지명 순서에 맞는 기대치와 비교해 매깁니다.</p>` : ''}</main>
   <div class="foot">${후 ? '<button class="main" data-a="굴림끝">스카우트 시작</button>' : `<button class="main" data-a="굴리기" ${굴리는중 ? 'disabled' : ''}>${굴리는중 ? '굴리는 중' : '주사위 굴리기'}</button>`}</div>`;
 }
 function 굴리기(){
@@ -779,13 +966,15 @@ function 굴리기(){
   굴리는중 = true; 그리기(); let n = 0;
   (function 한번(){ const d = document.getElementById('die'); if(!d) { 굴리는중 = false; return; } if(++n > 16) return 끝(); d.textContent = 1 + Math.floor(Math.random() * 10); d.style.transform = `rotate(${n % 2 ? -7 : 7}deg)`; setTimeout(한번, 45 + n * 9); })();
 }
+const 파일고르기 = `<label class="btn">파일에서 불러오기<input type="file" accept=".json,application/json" data-file hidden></label>`;
 function 표지(){
   const 표지얼굴 = [['호든솔','모래톱고','포수',181,96],['진바람','윤슬고','우완 투수',191,78],['맹두리','솔내공고','유격수',172,62],['표우람','돌다리고','1루수',184,106]].map(([이름, 학교, 자리, 키, 몸무게]) => ({ 이름, 학교, 자리, 투수: 자리.includes('투수'), 팀: null, 기록: { 키, 몸무게 } }));
   return `<main class="cover"><div><p class="lab">${구단들[0]} 스카우트 팀</p><h1>10년 뒤를<br>뽑는다</h1></div>
   <div class="faces">${표지얼굴.map(p => 얼굴(p, { 크기: 84 })).join('')}</div>
-  <p class="txt">고교 선수 60명의 기록과 측정 자료를 읽고 여섯 명을 지명합니다. 보이는 능력치는 전부 추정입니다. 조사 포인트 ${설정.기본.조사포인트}점으로 오차를 줄이세요.</p>
-  <p class="txt">평균자책점과 타율은 운에 속습니다. 삼진, 볼넷, 타구 속도를 같이 보세요.</p>
-  <div class="btns">${G ? `<button class="main" data-a="이어하기">이어서 하기</button><button data-a="새로">${확인중 === '새' ? '저장된 판이 지워집니다. 새로 시작' : '새로 시작'}</button>` : '<button class="main" data-a="새로">스카우트 시작</button>'}${테마버튼()}</div></main>`;
+  <p class="txt">해마다 고교 선수 60명을 살펴 여섯 명을 지명합니다. 뽑은 선수는 은퇴할 때까지 뛰고, 몇몇은 코치와 감독이 됩니다. 내가 고른 이름들이 역사로 쌓입니다.</p>
+  ${안내 ? `<p class="warn">${안내}</p>` : ''}
+  <div class="slots"><h3>내 커리어</h3>${Array.from({ length: 칸수 }, (_, i) => i + 1).map(n => { const m = 목차[n]; return m ? `<div class="slot"><button class="${n === 칸 ? 'main' : ''}" data-a="이어하기" data-v="${n}"><b>${m.해}년 차 이어서 하기</b><br><span>신뢰 ${m.신뢰} · 지명 ${m.뽑음}명 · 명예의 전당 ${m.전당}명</span></button><button data-a="삭제" data-v="${n}">${확인중 === 'x' + n ? '정말 삭제' : '삭제'}</button></div>` : `<div class="slot"><button class="${!Object.keys(목차).length && n === 1 ? 'main' : ''}" data-a="새로" data-v="${n}">새 커리어 시작</button></div>`; }).join('')}</div>
+  <div class="btns">${파일고르기}${테마버튼()}</div></main>`;
 }
 
 /* ---------- 유망주 보드 ---------- */
@@ -833,8 +1022,8 @@ function 비교표(){
   ${같음 ? 능력이름[t].map((k, i) => 행(k, p => { const e = 지금추정(p); return `<span class="gc o" style="--c:${등급색(e.현재[i])}">${e.현재[i]}</span> <span class="gc" style="--c:${등급색(e.미래[i])}">${e.미래[i]}</span>`; })).join('') + [...기록표[t], ...측정표[t]].map(([k, n, f]) => 행(n, p => 값글(p, k, f))).join('') : ''}
   ${행('나이', p => p.나이.toFixed(1))}${행('상대 수준', p => p.상대)}</tbody></table></div>${같음 ? '' : '<p class="lab">투수끼리, 야수끼리 고르면 세부 능력과 기록도 비교합니다.</p>'}</section>`;
 }
-const 보드도움 = () => `<details><summary>표 읽는 법</summary><p class="txt">능력은 20-80 척도입니다. 50이 1군 주전 평균, 40이 백업, 60이 올스타급입니다. 작은 숫자가 현재, 큰 숫자가 미래입니다. 모두 우리 스카우트의 추정이고, 오차 띠 안에 진짜 값이 있을 확률이 약 80%입니다.</p><p class="txt">성적 점수는 눈에 보이는 기록만으로 매깁니다. 운, 나이, 상대 수준은 걸러 주지 않습니다. 상대 수준은 100이 평균이고 낮으면 기록이 부풀려졌을 수 있습니다.</p><p class="txt">포지션 아래에 우리 팀 사정이 나옵니다. ‘급함’을 채우면 그 선수의 결산 점수가 ${설정.빈자리.급한자리배수}배, ‘충분’한 자리를 더 뽑으면 ${설정.빈자리.넘친선수배수}배입니다. 뽑을 때마다 바뀝니다.</p></details>`;
-function 보드화면(){ return `${상단('유망주 보드')}<main class="wrap board">${필터줄()}${필터 === '전체' && !폰() ? '<p class="lab" style="margin-bottom:6px">포지션을 고르면 세부 능력과 세이버 기록이 열립니다.</p>' : ''}${폰() ? 비교표() : ''}${선수표(명단())}${폰() ? '' : 비교표()}${보드도움()}</main>`; }
+const 보드도움 = () => `<details><summary>표 읽는 법</summary><p class="txt">능력은 20-80 척도입니다. 50이 1군 주전 평균, 40이 백업, 60이 올스타급입니다. 작은 숫자가 현재, 큰 숫자가 미래입니다. 모두 우리 스카우트의 추정이고, 오차 띠 안에 진짜 값이 있을 확률이 약 80%입니다.</p><p class="txt">성적 점수는 눈에 보이는 기록만으로 매깁니다. 운, 나이, 상대 수준은 걸러 주지 않습니다. 상대 수준은 100이 평균이고 낮으면 기록이 부풀려졌을 수 있습니다.</p><p class="txt">포지션 아래에 우리 팀 사정이 나옵니다. 빈자리는 지금 선수단에서 얇은 곳입니다. ‘급함’을 채우면 그 선수의 평가 점수가 ${설정.빈자리.급한자리배수}배, ‘충분’한 자리를 더 뽑으면 ${설정.빈자리.넘친선수배수}배입니다. 뽑을 때마다 바뀝니다.</p></details>`;
+function 보드화면(){ return `${상단(`${G.해}년 차 유망주`)}<main class="wrap board">${필터줄()}${필터 === '전체' && !폰() && 상세 ? '<p class="lab" style="margin-bottom:6px">포지션을 고르면 세부 능력과 세이버 기록이 열립니다.</p>' : ''}${폰() ? 비교표() : ''}${선수표(명단())}${폰() ? '' : 비교표()}${보드도움()}</main>${G.단계 === '조사' ? `<div class="foot">${G.포인트 ? `<button data-a="맡기기">남은 ${G.포인트}점 조사 맡기기</button>` : ''}<button class="main" data-a="화면" data-v="드래프트">드래프트로</button></div>` : ''}`; }
 
 /* ---------- 선수 리포트 ---------- */
 function 기록줄(p, 표){
@@ -861,7 +1050,7 @@ function 리포트화면(){
   const 잠김 = n => `<p class="lock">미측정. ‘${조사이름[n]}’에서 확인할 수 있습니다.</p>`;
   return `${상단('선수 리포트')}<div class="report ${서랍 ? 'open' : ''} tab${['요약','기록','의견'].indexOf(탭)}">${서랍 ? '<button class="shade only-s" data-a="서랍" aria-label="목록 닫기"></button>' : ''}
   <aside class="list" data-scroll="목록" aria-label="선수 목록"><div class="lh"><b>${필터}${모음 ? ' · ' + 모음 : ''} ${l.length}명</b><button class="only-s" data-a="서랍">닫기</button></div>${l.map(q => `<button class="li ${q === p ? 'on' : ''}" data-a="리포트" data-v="${q.id}">${얼굴(q, { 크기: 32 })}<span>${q.별 ? '★ ' : ''}${q.이름}</span><span class="lab">${자리짧게(q)}</span><span class="num">${지금추정(q).fv}<span class="lab"> ±${지금추정(q).fv오차}</span></span></button>`).join('')}</aside>
-  <main class="mid"><section class="sec"><div class="who2">${얼굴(p, { 크기: 104 })}<div><p class="lab">${p.학교} · ${p.팀 === null ? 자리표시(p) : 구단들[p.팀] + ' 지명'}</p><h1 class="big-name">${p.이름}</h1><p>${p.자리}, ${p.유형}</p></div><div class="fvbox"><p class="lab">미래 가치 (추정)</p><span class="fv">${e.fv}</span> ${오차글(e.fv오차, 10)}</div></div>
+  <main class="mid"><section class="sec"><button class="link" data-a="리포트닫기" style="min-height:34px">‹ 돌아가기</button><div class="who2">${얼굴(p, { 크기: 104 })}<div><p class="lab">${p.학교} · ${p.팀 === null ? 자리표시(p) : 구단들[p.팀] + ' 지명'}</p><h1 class="big-name">${p.이름}</h1><p>${p.자리}, ${p.유형}</p></div><div class="fvbox"><p class="lab">미래 가치 (추정)</p><span class="fv">${e.fv}</span> ${오차글(e.fv오차, 10)}</div></div>
    <div class="row" style="margin:10px 0 8px"><button data-a="별" data-v="${p.id}" aria-pressed="${p.별}" class="${p.별 ? 'on' : ''}">${p.별 ? '★ 별표함' : '☆ 별표'}</button>${p.팀 === null ? `<button data-a="비교담기" data-v="${p.id}" aria-pressed="${고른.includes(p.id)}" class="${고른.includes(p.id) ? 'on' : ''}">${고른.includes(p.id) ? '비교에서 빼기' : '비교에 담기'}</button>` : ''}</div>
    ${GradeBand(null, e.fv, e.fv오차, { big: true, key: p.id + 'fv' })}<div class="scale"><span>20</span><span>30</span><span>40 백업</span><span>50 주전</span><span>60</span><span>70</span><span>80</span></div>
    <div class="tabs only-s" role="tablist">${['요약','기록','의견'].map(x => `<button role="tab" aria-selected="${탭 === x}" data-a="탭" data-v="${x}">${x}${새자료 && 새자료.id === p.id && 새자료.탭.includes(x) ? ' <span class="warn">새 자료</span>' : ''}</button>`).join('')}</div>
@@ -871,7 +1060,7 @@ function 리포트화면(){
   <section class="sec t1"><h3>고교 기록</h3>${기록줄(p, 기록표[t])}<p class="lab" style="margin-top:6px">항목 이름을 누르면 설명이 나옵니다. ${r.표본부족 ? `<span class="warn">${p.투수 ? '20이닝' : '45타석'}이 안 돼 비율 기록을 낼 수 없습니다.</span>` : ''}</p></section>
   <section class="sec t1"><h3>실측</h3>${기록줄(p, 측정표[t])}<h3 style="margin-top:16px">트래킹</h3>${p.조사 >= 1 ? 기록줄(p, 트래킹표[t]) : 잠김(0)}</section></main>
   <aside class="side"><section class="sec t1"><h3>${p.투수 ? '직구 구속' : '타구 속도'} 추이 (km/h)</h3>${추이그림(p)}</section>
-  <section class="sec t2"><h3>엇갈리는 스카우트 의견</h3>${본의견.map(o => `<div class="op"><b>${G.스카우트[o.누구].이름}</b><span class="lab">미래 가치 <span class="gc" style="--c:${등급색(o.fv)}">${o.fv}</span></span><p class="txt">${o.글}</p></div>`).join('')}<p class="lab" style="margin-top:6px">후하게 보는 사람도, 짜게 보는 사람도 있습니다. 누가 그런지는 판마다 다릅니다.</p></section>
+  <section class="sec t2"><h3>엇갈리는 스카우트 의견</h3>${본의견.map(o => `<div class="op"><b>${G.스카우트[o.누구].이름}</b><span class="lab">미래 가치 <span class="gc" style="--c:${등급색(o.fv)}">${o.fv}</span></span><p class="txt">${o.글}</p></div>`).join('')}<p class="lab" style="margin-top:6px">후하게 보는 사람도, 짜게 보는 사람도 있습니다. 누가 그런지는 역사의 평가에 해마다 쌓입니다.</p></section>
   <section class="sec t2"><h3>위기 상황과 멘탈</h3>${p.조사 >= 2 ? `<p>${p.투수 ? '주자가 있을 때 피OPS' : '득점권 OPS'} <span class="num">${타율글OPS(r.위기OPS)}</span> <span class="lab">전체 ${타율글OPS(r.전체OPS)}</span></p><p class="txt">${p.성격메모.멘탈}</p>` : 잠김(1)}</section>
   <section class="sec t2"><h3>몸 상태와 성장</h3>${p.조사 >= 3 ? `<p>3년 동안 부상으로 쉰 날 <span class="num">${r.결장}일</span></p><p class="txt">${p.성격메모.내구성}</p><p style="margin-top:8px">6주 훈련 뒤 ${p.투수 ? '구속' : '타구 속도'} 변화 <span class="num">${F.s1(r.훈련)}km</span></p><p class="txt">${p.성격메모.성장속도}</p>` : 잠김(2)}</section>
   <section class="sec t0"><h3>아직 모르는 것</h3>${p.조사 >= 3 ? '<p class="txt">남은 조사가 없습니다.</p>' : `<ul>${조사설명.slice(p.조사).map(([a, f], i) => `<li class="op"><b>${a}</b><span class="num">${설정.기본.조사비용[p.조사 + i]}점</span><p class="lab">${f(p)}</p></li>`).join('')}</ul><p class="lab" style="margin-top:6px">위에서부터 순서대로 열립니다. 조사할 때마다 능력 평가의 오차도 줄어듭니다.</p>`}</section>
@@ -888,126 +1077,235 @@ function 돋보임(p){
 const 타율글OPS = v => v >= 1 ? v.toFixed(3) : 타율글(v);
 
 /* ---------- 드래프트 룸 ---------- */
+const 띠줄 = (a, 줄바꿈) => `<div class="strip ${줄바꿈 ? 'six' : ''}" data-scroll="방금">${a.map(p => `<div class="${p.팀 === 0 ? 'me' : ''}">${얼굴(p, { 크기: 56, 프로: true })}<b>${p.별 && p.팀 !== 0 ? '★' : ''}${p.이름}</b><span class="lab">${p.순번}. ${구단들[p.팀].split(' ')[0]}</span><span class="lab">${자리짧게(p)}</span></div>`).join('')}</div>`;
+// 빠르게 고르는 카드: 강점과 약점 하나씩, 의견 한 줄
+function 추천카드(p){
+  const e = 지금추정(p), 이 = 능력이름[종(p)], s = 이.map((k, i) => [k, e.미래[i]]).sort((a, b) => b[1] - a[1]), 위 = s[0], 밑 = s[s.length - 1], o = p.의견[p.조사 >= 2 ? 2 : 0], 급 = 자리상태(G, 0, 묶음(p));
+  return `<button class="pickc ${후보 === p.id ? 'on' : ''}" data-a="줄" data-v="${p.id}" aria-pressed="${후보 === p.id}">${얼굴(p, { 크기: 60 })}<span class="pb"><b>${p.별 ? '★ ' : ''}${p.이름}</b> <span class="lab">${자리짧게(p)}${급 === '급함' ? ' · <span class="warn">급한 자리</span>' : 급 === '넘침' ? ' · 충분한 자리' : ''}</span><br><span class="pros">강점 <b>${위[0]} ${위[1]}</b> 약점 <b>${밑[0]} ${밑[1]}</b></span><br><span class="lab">${o.글.split('. ').slice(-1)[0]}${확률 ? ` 남을 확률 ${Math.round(확률.get(p.id) * 100)}%` : ''}</span></span><span class="pv"><span class="num">${e.fv}</span>${오차글(e.fv오차, 10)}${GradeBand(null, e.fv, e.fv오차)}</span></button>`;
+}
 function 드래프트화면(){
   const 내 = G.순서.indexOf(0) + 1;
-  if(G.단계 === '조사') return `${상단('드래프트 룸')}<main class="wrap"><h2>드래프트를 시작할까요?</h2><p class="txt" style="margin:8px 0 14px">우리는 매 라운드 ${내}번째로 뽑습니다. 시작하면 더는 조사할 수 없습니다. 남은 조사 포인트는 <b class="num">${G.포인트}점</b>입니다.</p><div class="box"><table><thead><tr><th class="l">순서</th><th class="l">구단</th></tr></thead><tbody>${G.순서.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]} <span class="lab">작년 ${10 - i}위</span></td></tr>`).join('')}</tbody></table></div></main><div class="foot"><button class="main" data-a="드래프트">${확인중 === '장' ? `${G.포인트}점이 남았습니다. 그래도 시작` : '드래프트 시작'}</button></div>`;
+  if(G.단계 === '조사') return `${상단(`${G.해}년 차 드래프트`)}<main class="wrap"><h2>${G.해}년 차 드래프트</h2><p class="txt" style="margin:8px 0 14px">작년 ${작년순위(G, 0)}위라서 매 라운드 ${내}번째로 뽑습니다. 시작하면 더는 조사할 수 없습니다.${G.포인트 ? ` 조사 포인트가 <b class="num">${G.포인트}점</b> 남았습니다. 맡기면 추정치가 좋은 선수부터 나눠 조사합니다.` : ''}</p><div class="box"><table><thead><tr><th class="l">순서</th><th class="l">구단</th></tr></thead><tbody>${G.순서.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]} <span class="lab">작년 ${10 - i}위</span></td></tr>`).join('')}</tbody></table></div></main><div class="foot">${G.포인트 ? '<button data-a="드래프트">그냥 시작</button><button class="main" data-a="맡기고시작">조사 맡기고 시작</button>' : '<button class="main" data-a="드래프트">드래프트 시작</button>'}</div>`;
   const 끝 = G.지명.length >= 총지명();
-  const 판 = `<div class="box" data-scroll="지명판"><table class="line"><thead><tr><th>라운드</th>${G.순서.map(t => `<th class="${t === 0 ? 'cur' : ''}" style="padding:0 8px">${구단들[t].split(' ')[0]}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: 설정.기본.라운드수 }, (_, r) => `<tr><td>${r + 1}</td>${G.순서.map((t, i) => { const id = G.지명[r * 10 + i], p = id === undefined ? null : G.선수[id]; return `<td class="${t === 0 ? 'cur' : ''}" style="padding:0 8px;white-space:nowrap">${p ? `${p.별 && t !== 0 ? '★' : ''}${p.이름} <span class="lab">${p.투수 ? '투' : 자리짧게(p)}</span>` : r * 10 + i === G.지명.length ? '<span class="warn">지금</span>' : '<span class="na">–</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
-  const 띠줄 = (a, 줄바꿈) => `<div class="strip ${줄바꿈 ? 'six' : ''}" data-scroll="방금">${a.map(p => `<div class="${p.팀 === 0 ? 'me' : ''}">${얼굴(p, { 크기: 56, 프로: true })}<b>${p.별 && p.팀 !== 0 ? '★' : ''}${p.이름}</b><span class="lab">${p.순번}. ${구단들[p.팀].split(' ')[0]}</span><span class="lab">${자리짧게(p)}</span></div>`).join('')}</div>`;
-  const 접은판 = `<details ${폰() ? '' : 'open'}><summary>전체 지명판</summary>${판}</details>`;
-  if(끝) return `${상단('드래프트 룸')}<main class="wrap"><h2>지명이 끝났습니다</h2><p class="txt" style="margin:6px 0 12px">우리가 뽑은 여섯 명입니다. 이제 10년을 기다립니다.</p>${띠줄(내선수들(), true)}${접은판}</main><div class="foot"><button class="main" data-a="시즌시작">10시즌 시작</button></div>`;
-  if(확률때 !== G.지명.length){ 확률 = 남을확률(G); 확률때 = G.지명.length; }
+  const 판 = () => `<div class="box" data-scroll="지명판"><table class="line"><thead><tr><th>라운드</th>${G.순서.map(t => `<th class="${t === 0 ? 'cur' : ''}" style="padding:0 8px">${구단들[t].split(' ')[0]}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: 설정.기본.라운드수 }, (_, r) => `<tr><td>${r + 1}</td>${G.순서.map((t, i) => { const id = G.지명[r * 10 + i], p = id === undefined ? null : G.선수[id]; return `<td class="${t === 0 ? 'cur' : ''}" style="padding:0 8px;white-space:nowrap">${p ? `${p.별 && t !== 0 ? '★' : ''}${p.이름} <span class="lab">${p.투수 ? '투' : 자리짧게(p)}</span>` : r * 10 + i === G.지명.length ? '<span class="warn">지금</span>' : '<span class="na">–</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const 접은판 = () => `<details><summary>전체 지명판</summary>${판()}</details>`;
+  if(끝) return `${상단('지명 완료')}<main class="wrap"><h2>${G.해}년 차 지명이 끝났습니다</h2><p class="txt" style="margin:6px 0 12px">우리가 뽑은 여섯 명입니다.</p>${띠줄(G.선수.filter(p => p.팀 === 0).sort((a, b) => a.순번 - b.순번), true)}${접은판()}</main><div class="foot"><button class="main" data-a="시즌시작">${G.해}년 차 시즌 보기</button></div>`;
+  const 때 = G.해 + ':' + G.지명.length; if(확률때 !== 때){ 확률 = 남을확률(G); 확률때 = 때; }
   const 방금 = []; for(let i = G.지명.length - 1; i >= 0 && 방금.length < 10; i--){ const p = G.선수[G.지명[i]]; 방금.unshift(p); if(p.팀 === 0) break; }
-  const c = 후보 !== null && G.선수[후보].팀 === null ? G.선수[후보] : null;
-  return `${상단('드래프트 룸')}<main class="wrap board"><div class="head only-l" style="margin-bottom:10px"><h2>${라운드(G)}라운드, 우리 차례입니다</h2><span class="lab">매 라운드 ${내}번째 지명</span></div>${방금.length ? `<h3>방금 지명된 선수</h3>${띠줄(방금)}` : ''}${G.지명.length && !폰() ? 접은판 : ''}<div style="height:8px"></div>${필터줄()}${선수표(명단(), true)}<p class="lab" style="margin-top:6px">남을 확률은 다른 구단의 관심도로 어림한 값입니다. ${폰() ? '얼굴이나 이름을 누르면 리포트가 열립니다.' : '줄을 누르면 지명 후보가 됩니다.'}</p>${G.지명.length && 폰() ? 접은판 : ''}</main>
-  <div class="foot">${c ? `${얼굴(c, { 크기: 48 })}<div class="who"><b>${c.이름}</b> <span class="lab">${자리짧게(c)} · ${자리상태(G, 0, 묶음(c)) === '넘침' ? `<span class="warn">충분한 자리, 점수 ${설정.빈자리.넘친선수배수}배</span>` : 자리표시(c)}</span><br><span class="num">${지금추정(c).fv} ±${지금추정(c).fv오차}</span>${확률 ? ` <span class="lab">남을 확률 ${Math.round(확률.get(c.id) * 100)}%</span>` : ''}</div><button class="main" data-a="지명" data-v="${c.id}">${확인중 === 'p' + c.id ? '한 번 더 눌러 확정' : '지명하기'}</button>` : '<button disabled>선수를 고르면 지명할 수 있습니다</button>'}</div>`;
+  const c = 후보 !== null && G.선수[후보].팀 === null ? G.선수[후보] : null, 넓게 = 전체명단 || 상세;
+  return `${상단('드래프트')}<main class="wrap board"><div class="head" style="margin-bottom:8px"><h2>${라운드(G)}라운드, 우리 차례</h2><span class="lab">${묶음들.map(k => { const s = 자리상태(G, 0, k); return s === '급함' ? `<span class="warn">${k} 급함</span>` : `${k} ${s === '넘침' ? '충분' : '필요'}`; }).join(' · ')}</span></div>
+  ${넓게 ? '' : `<div class="picks">${[...new Set([...추천(G), ...남은선수(G).filter(p => p.별), ...(c ? [c] : [])])].map(추천카드).join('')}</div><button style="width:100%;margin-top:8px" data-a="명단열기">전체 명단에서 직접 고르기 (${남은선수(G).length}명)</button>`}
+  ${넓게 ? `${상세 ? '' : '<button style="width:100%;margin-bottom:8px" data-a="명단열기">추천 선수만 보기</button>'}${필터줄()}${선수표(명단(), true)}<p class="lab" style="margin-top:6px">남을 확률은 다른 구단의 관심도로 어림한 값입니다. ${폰() ? '얼굴이나 이름을 누르면 리포트가 열립니다.' : '줄을 누르면 지명 후보가 됩니다.'}</p>` : ''}
+  ${방금.length ? `<h3 style="margin-top:16px">방금 지명된 선수</h3>${띠줄(방금)}` : ''}${G.지명.length ? 접은판() : ''}</main>
+  <div class="foot">${c ? `${얼굴(c, { 크기: 48 })}<div class="who"><b>${c.이름}</b> <span class="lab">${자리짧게(c)}${자리상태(G, 0, 묶음(c)) === '넘침' ? ` · <span class="warn">충분한 자리, 점수 ${설정.빈자리.넘친선수배수}배</span>` : ''}</span><br><button class="link lab" data-a="리포트" data-v="${c.id}">리포트 보기</button></div><button class="main" data-a="지명" data-v="${c.id}">지명하기</button>` : '<button disabled>선수를 누르면 지명할 수 있습니다</button>'}</div>`;
 }
 
-/* ---------- 10시즌 ---------- */
-const 중요도 = { 스타: 6, 각성: 5, 큰부상: 3, 방출: 3, 변경: 2, 주전: 1 };
-const 칸글 = s => !s ? '–' : s.결장 ? '재활' : ['2군','백업','주전','스타'][s.역할];
-const 내선수들 = () => G.선수.filter(p => p.팀 === 0).sort((a, b) => a.순번 - b.순번);
-const 전광판 = 끝해 => `<div class="box" data-scroll="연도"><table class="line"><thead><tr><th>선수</th>${Array.from({ length: 10 }, (_, i) => `<th class="${i + 1 === 끝해.본 ? 'cur' : ''}">${끝해.버튼 ? `<button data-a="해" data-v="${i + 1}" aria-label="${i + 1}년 차 보기" ${i + 1 > G.본연차 ? 'disabled style="border:0"' : ''}>${i + 1}</button>` : i + 1}</th>`).join('')}</tr></thead><tbody>${내선수들().map(p => `<tr><td>${p.이름}</td>${Array.from({ length: 10 }, (_, i) => i < G.본연차 ? `<td class="${i + 1 === 끝해.본 ? 'cur' : ''}">${p.시즌[i] && p.시즌[i].역할 === 3 ? `<b>${칸글(p.시즌[i])}</b>` : p.시즌[i] ? 칸글(p.시즌[i]) : '<span class="na">방출</span>'}</td>` : '<td></td>').join('')}</tr>`).join('')}</tbody></table></div>`;
+/* ---------- 사람: 지명한 뒤의 선수 ---------- */
+const 찾기 = id => G.명부.find(q => q.g === id);
+const 마지막해 = () => G.단계 === '시즌' ? G.해 : G.해 - 1;
+const 지금살 = q => Math.floor(q.나이) + (q.상태 === '현역' ? q.년 : 마지막해() - q.지해 + 1);
+const 지도중 = q => q.지도 && (q.지도.역 === '코치' || q.지도.역 === '감독');
+const 사람얼굴 = (q, 크기) => 얼굴(q, { 프로: true, 크기, 맨머리: q.상태 !== '현역' && !지도중(q), 늙음: 지금살(q) >= 46, 기분: q.상태 === '현역' ? (q.역.endsWith('x') ? -1 : q.역할 >= 2 ? 1 : 0) : 지도중(q) || 결말(q) >= 2 ? 1 : 결말(q) === 1 ? 0 : -1 });
+const 사람링크 = (id, 이름) => 찾기(id) ? `<button class="link" data-a="인물" data-v="${id}">${이름}</button>` : 이름;
+const 현상태 = q => q.상태 === '현역' ? (q.역 ? (q.역.endsWith('x') ? '재활 중' : 역할이름[q.역할]) : '입단') : q.지도 ? (q.지도.역 === '감독' ? `<b class="warn">${구단들[q.지도.팀].split(' ')[0]} 감독</b>` : q.지도.역 === '코치' ? `${구단들[q.지도.팀].split(' ')[0]} 코치` : q.지도.역 === '야인' ? '전 감독' : '지도자 은퇴') : q.상태;
+const 지명글 = q => q.지해 < 1 ? '옛 선수' : `${q.지해}년 차 ${Math.ceil(q.순번 / 10)}라운드`;
+// 한 칸이 한 해. 높을수록 큰 역할, 점은 재활
+const 발자취 = q => `<span class="trail" role="img" aria-label="해마다 역할: ${[...q.역].map(c => c === 'x' ? '재활' : 역할이름[c]).join(', ')}">${[...q.역].map(c => `<i class="r${c}"></i>`).join('')}</span>`;
+const 훈장 = q => [q.전당 ? '명예의 전당' : '', q.결번 ? '영구결번' : '', ...Object.entries(q.상.reduce((o, a) => (o[a.k] = (o[a.k] || 0) + 1, o), {})).map(([k, n]) => 수상이름[k] + (n > 1 ? ` ${n}회` : ''))].filter(Boolean).join(' · ');
+const 사람줄 = q => `<div class="pr hum" data-a="인물" data-v="${q.g}">${사람얼굴(q, 58)}<div class="pm"><div><button class="link" data-a="인물" data-v="${q.g}">${q.이름}</button> <span class="lab">${q.투수 ? (q.선발 ? '선발' : '불펜') : q.자리} · ${지금살(q)}세 · ${지명글(q)}</span></div><div class="ps num"><span>${통산글(q)}</span></div>${발자취(q)}${훈장(q) ? `<div class="lab warn">${훈장(q)}</div>` : ''}</div><div class="pv"><span>${현상태(q)}</span><br><span class="lab">WAR</span> <span class="num">${q.통산.WAR.toFixed(1)}</span></div></div>`;
+
+/* ---------- 상세 기록표: 누르면 정렬 ---------- */
+const 상세열 = {
+  야: [['WAR','WAR','n1',1],['타석','타석','n',1],['AVG','타율','r',1],['OBP','출루율','r',1],['SLG','장타율','r',1],['OPS','OPS','r',1],['wRC','wRC+','n',1],['wOBA','wOBA','r',1],['ISO','ISO','r',1],['BABIP','BABIP','r',1],['BBp','볼넷%','p',1],['Kp','삼진%','p',-1],['안타','안타','n',1],['이루타','2루타','n',1],['삼루타','3루타','n',1],['홈런','홈런','n',1],['도루','도루','n',1]],
+  투: [['WAR','WAR','n1',1],['이닝','이닝','n',1],['ERA','평균자책점','r2',-1],['FIP','FIP','r2',-1],['WHIP','WHIP','r2',-1],['Kp','K%','p',1],['BBp','BB%','p',-1],['KBB','K−BB%','p',1],['BABIP','피BABIP','r',-1],['HR9','HR/9','r2',-1],['승','승','n',1],['패','패','n',1],['세이브','세이브','n',1],['탈삼진','탈삼진','n',1],['구속','구속','km',1]]
+};
+const 칸값 = (z, k, f) => z[k] === undefined || Number.isNaN(z[k]) ? '<span class="na">–</span>' : f === 'r' ? 타율글OPS(z[k]) : F[f](z[k]);
+const 용어 = `<details><summary>기록 용어</summary><p class="txt"><b>WAR</b> 2군에서 올릴 수 있는 선수와 비교해 몇 승을 더 만들었는지입니다. 2면 주전, 5면 올스타급입니다.</p><p class="txt"><b>wRC+</b> 타격 생산력입니다. 100이 리그 평균입니다. <b>FIP</b> 삼진, 볼넷, 홈런으로만 계산한 평균자책점입니다. 평균자책점보다 훨씬 낮으면 운이 나빴던 해입니다.</p><p class="txt"><b>BABIP</b> 인플레이 타구가 안타가 된 비율입니다. .300쯤에서 크게 벗어나면 다음 해에 돌아올 가능성이 큽니다. <b>ISO</b> 장타율에서 타율을 뺀 순수 장타력입니다.</p></details>`;
+
+/* ---------- 시즌 결산 ---------- */
+const 신뢰띠 = v => `<div class="meter" role="img" aria-label="단장의 신뢰 ${v}점"><i style="width:${v}%"></i></div>`;
+const 부호 = v => (v > 0 ? '+' : '') + v;
 function 시즌화면(){
-  const y = 보는해, 소식 = [];
-  for(const p of G.선수) if(p.팀 !== 0){ const s = p.시즌[y - 1]; if(s) for(const e of s.사건) if(중요도[e.k]) 소식.push({ p, e, v: 중요도[e.k] + (p.순번 <= 10 ? 2.5 : 0) + (p.거른라운드 ? 0.5 : 0) + (p.별 ? 1.5 : 0) }); }
-  소식.sort((a, b) => b.v - a.v);
-  const 내소식 = 내선수들().flatMap(p => (p.시즌[y - 1] ? p.시즌[y - 1].사건 : []).map(e => `<li><b>${조사(p.이름, '은/는')}</b> ${e.글}.</li>`));
-  return `${상단(`${y}년 차 시즌`)}<main class="wrap">${전광판({ 본: y, 버튼: true })}<div class="two"><section class="sec" style="border:0"><h3>${y}년 차 성적</h3><div class="box"><table class="tall"><tbody>${내선수들().map(p => { const s = p.시즌[y - 1]; return `<tr><td class="l k"><span class="nm">${해얼굴(p, s, 44)}<span style="margin-left:8px"><b>${p.이름}</b><br><span class="lab">${s ? s.자리 : '방출'}</span></span></span></td><td>${s ? 시즌성적(s) : '<span class="na">방출됨</span>'}</td></tr>`; }).join('')}</tbody></table></div><p class="lab" style="margin-top:6px">투수는 평균자책점, 야수는 타율이 먼저 나옵니다.</p>
-  <h3 style="margin-top:16px">내 선수 소식</h3>${내소식.length ? `<ul class="news">${내소식.join('')}</ul>` : '<p class="txt">조용한 한 해였습니다.</p>'}</section>
-  <section class="sec" style="border:0"><h3>다른 구단 소식</h3>${소식.length ? `<ul class="news">${소식.slice(0, 4).map(({ p, e }) => `<li class="nw">${해얼굴(p, p.시즌[y - 1], 40)}<div><b>${p.별 ? '★ ' : ''}${p.이름}</b> <span class="lab">${구단들[p.팀]}, ${Math.ceil(p.순번 / 10)}라운드</span><br>${e.글}.</div></li>`).join('')}</ul>` : '<p class="txt">큰 소식이 없습니다.</p>'}</section></div></main>
-  <div class="foot">${G.본연차 < 10 ? `<button data-a="자동">${자동 ? '잠시 멈춤' : '자동으로 넘기기'}</button><button class="main" data-a="다음해">다음 해로</button>` : '<button class="main" data-a="결과">10년 결산 보기</button>'}</div>`;
+  const 올 = G.올해, 해 = G.해, 표 = G.연표[해], 내 = G.명부.filter(q => 내사람(q) && q.시즌.length && q.시즌[q.시즌.length - 1].해 === 해).sort((a, b) => b.시즌[b.시즌.length - 1].WAR - a.시즌[a.시즌.length - 1].WAR || b.역할 - a.역할 || a.지해 - b.지해 || a.순번 - b.순번);
+  const 내WAR = q => q.시즌[q.시즌.length - 1].WAR || 0; 내.sort((a, b) => b.역할 - a.역할 || 내WAR(b) - 내WAR(a) || a.지해 - b.지해 || a.순번 - b.순번);
+  const 소식줄 = x => { const q = 찾기(x.g); return q ? `<li class="nw" data-a="인물" data-v="${q.g}">${사람얼굴(q, 48)}<div><b>${q.이름}</b> <span class="lab">${내사람(q) ? 지명글(q) : 구단들[q.팀].split(' ')[0]}</span><br>${x.글}.</div></li>` : ''; };
+  const 짧게 = l => 상세 ? l : l.slice(0, 7), 묶어 = l => { const m = new Map(); for(const x of l){ if(m.has(x.g)) m.get(x.g).글 += '. ' + x.글; else m.set(x.g, { ...x }); } return [...m.values()]; };
+  const 내것 = 묶어(올.소식.filter(x => { const q = 찾기(x.g); return q && 내사람(q) && x.v >= (상세 ? 1 : 2); })), 남것 = 묶어(올.소식.filter(x => { const q = 찾기(x.g); return q && !내사람(q); })).slice(0, 상세 ? 10 : 5);
+  const n = 올.결산 ? G.기수[올.결산] : null, 간단줄 = q => { const s = q.시즌[q.시즌.length - 1]; return `<tr data-a="인물" data-v="${q.g}"><td class="l k"><span class="nm">${사람얼굴(q, 40)}<span style="margin-left:8px"><button class="link" data-a="인물" data-v="${q.g}">${q.이름}</button><br><span class="lab">${s.자리} · ${s.나이}세 · ${역할이름[s.역할]}</span></span></span></td><td>${시즌성적(s)}</td></tr>`; };
+  const 일군 = 내.filter(q => q.역할 > 0), 이군 = 내.filter(q => q.역할 === 0);
+  return `${상단(`${해}년 차 시즌`)}<main class="wrap"><div class="yearbox"><div><p class="lab">${구단들[0]}</p><h2>${표.내순위}위${표.내순위 === 1 ? ' 우승' : ''}</h2><p class="num">${표.승[표.내순위 - 1]}승 ${144 - 표.승[표.내순위 - 1]}패</p></div><div><p class="lab">단장의 신뢰</p><h2>${신뢰말(G.신뢰)}</h2>${신뢰띠(G.신뢰)}<p class="lab">${G.신뢰}점 · 올해 고과 ${부호(표.고과)}</p></div></div>
+  ${n ? `<section class="sec" style="margin-top:16px"><div class="head" style="align-items:center;flex-wrap:nowrap"><div><h3 style="margin:0">${올.결산}년 차 지명, 10년 만의 평가</h3><p class="txt">${한마디[n.등급]}</p><p class="lab">합계 ${n.점수}점, 기대치 ${n.기대}점</p></div><span class="grade mid2" aria-label="등급 ${n.등급}">${n.등급}</span></div><button data-a="기수보기" data-v="${올.결산}">그해 지명 다시 보기</button></section>` : ''}
+  <div class="two"><section class="sec" style="${n ? '' : 'border:0'}"><h3>내 선수 소식</h3>${내것.length ? `<ul class="news">${짧게(내것).map(소식줄).join('')}</ul>${짧게(내것).length < 내것.length ? `<details><summary>소식 ${내것.length - 7}개 더 보기</summary><ul class="news">${내것.slice(7).map(소식줄).join('')}</ul></details>` : ''}` : '<p class="txt">조용한 한 해였습니다. 어린 선수들은 2군에서 자라고 있습니다.</p>'}
+  <h3 style="margin-top:18px">1군에서 뛴 내 선수 ${일군.length}명</h3>${상세 && 일군.length ? [true, false].map(t => { const l = 일군.filter(q => q.시즌[q.시즌.length - 1].투수 === t); return l.length ? 기록판(l.map(q => [q, q.시즌[q.시즌.length - 1]]), t ? '투' : '야', false) : ''; }).join('<div style="height:10px"></div>') : 일군.length ? `<div class="box"><table class="tall"><tbody>${일군.slice(0, 8).map(간단줄).join('')}</tbody></table></div>${일군.length > 8 ? `<details><summary>나머지 ${일군.length - 8}명</summary><div class="box"><table class="tall"><tbody>${일군.slice(8).map(간단줄).join('')}</tbody></table></div></details>` : ''}` : '<p class="txt">아직 1군에 올라간 선수가 없습니다.</p>'}
+  ${이군.length ? `<details><summary>2군과 재활 ${이군.length}명</summary><p class="names">${이군.map(q => 사람링크(q.g, q.이름)).join(' ')}</p></details>` : ''}</section>
+  <section class="sec" style="${n ? '' : 'border:0'}"><h3>리그 소식</h3><ul class="news">${남것.map(소식줄).join('')}</ul><h3 style="margin-top:18px">올해의 상</h3>${상표(표.상)}</section></div></main>
+  <div class="foot"><button class="main" data-a="다음해">${해 + 1}년 차 드래프트로</button></div>`;
+}
+const 상표 = 상 => `<div class="box"><table><tbody>${Object.keys(수상이름).filter(k => 상[k]).map(k => `<tr class="${찾기(상[k][0]) && 내사람(찾기(상[k][0])) ? 'on' : ''}"><td class="l k">${수상이름[k]}</td><td class="l k">${사람링크(상[k][0], 상[k][1])}</td><td class="k">${구단들[상[k][2]].split(' ')[0]}</td></tr>`).join('')}</tbody></table></div>`;
+// 줄 = [[선수, 시즌 또는 통산], ...]
+function 기록판(줄, t, 정렬가능 = true){
+  const 열 = 상세열[t], 값 = 줄.map(([q, s]) => [q, 지표(s, t === '투')]).filter(x => x[1]); if(정렬가능){ const { k, d } = 열.some(c => c[0] === 순위정렬.k) ? 순위정렬 : { k: 'WAR', d: -1 }; 값.sort((a, b) => ((a[1][k] ?? -99) - (b[1][k] ?? -99)) * d); 값.splice(30); }
+  return `<div class="box" data-scroll="판${t}"><table class="stats"><thead><tr><th class="l">선수</th>${열.map(([k, n, , 방]) => 정렬가능 ? `<th ${순위정렬.k === k ? 'aria-sort="' + (순위정렬.d < 0 ? 'descending' : 'ascending') + '"' : ''}><button data-a="순위정렬" data-v="${k}" data-d="${-방}">${n}${순위정렬.k === k ? (순위정렬.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>` : `<th>${n}</th>`).join('')}</tr></thead><tbody>${값.map(([q, z], i) => `<tr class="${정렬가능 && 내사람(q) ? 'on' : ''}"><td class="l k">${정렬가능 ? `<span class="lab">${i + 1}</span> ` : ''}<button class="link" data-a="인물" data-v="${q.g}">${q.이름}</button> <span class="lab">${구단들[q.팀].split(' ')[0]}</span></td>${열.map(([k, , f]) => `<td>${칸값(z, k, f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-/* ---------- 결과 ---------- */
-const 한마디 = { S: '이 드래프트는 오래 이야기될 겁니다.', A: '구단이 재계약 서류를 들고 왔습니다.', B: '눈이 좋다는 말을 들을 만합니다.', C: '본전은 했습니다.', D: '단장이 말없이 창밖을 봅니다.', F: '기록지를 처음부터 다시 읽어야 합니다.' };
-const 배수글 = (p, m) => m === 1 ? '' : ` × ${m} (${m > 1 ? '급한 자리' : '충분한 자리'}) = ${Math.round(p.점수 * m * 10) / 10}점`;
-const 숨김글 = p => `<div class="facts">${[['지명 때 실력','현재능력'],['잠재력','잠재력'],['멘탈','멘탈'],['내구성','내구성'],['성장 속도','성장속도']].map(([t, k]) => `<span><span class="lab">${t}</span> <span class="num">${Math.round(p.h[k])}</span></span>`).join('')}</div>`;
-const 정답띠 = p => { const e = 지금추정(p); return `<p class="lab" style="margin:10px 0 9px">미래 가치 추정 ${e.fv} ±${e.fv오차}, 실제 <b class="num" style="font-size:16px;color:var(--chalk)">${Math.round(p.진짜.fv)}</b></p>${GradeBand(null, e.fv, e.fv오차, { big: true, real: p.진짜.fv })}`; };
-function 결과화면(){
-  const r = 등급매기기(G), m = 놓친스타(G);
-  const 상세 = p => `<details><summary>능력 정답과 연도별 기록</summary>${능력평가(p, 지금추정(p), true)}<p class="lab" style="margin:6px 0 12px">위쪽 세모가 실제 미래 능력입니다.</p>${p.메모 ? `<p class="txt">내 메모: ${esc(p.메모)}</p>` : ''}<div class="box"><table><tbody>${p.시즌.map(s => `<tr><td class="l">${s.y}년</td><td class="l k" style="white-space:normal;padding:6px 8px">${시즌성적(s)}${s.사건.length ? `<br><span class="lab">${s.사건.map(e => e.글).join('. ')}.</span>` : ''}</td></tr>`).join('')}</tbody></table></div></details>`;
-  const 칸 = (p, 윗, 끝) => `<section class="sec"><div class="then">${얼굴(p, { 크기: 72 })}<span aria-hidden="true">›</span>${끝얼굴(p, 72)}<div><h3 style="margin:0">${p.이름}</h3><p class="lab">${p.자리}, ${p.유형}</p><b>${결말이름[p.결말]}</b></div></div><p class="lab" style="margin-top:8px">${윗}</p><p>${통산글(p)}</p>${정답띠(p)}${숨김글(p)}${끝}</section>`;
-  return `${상단('10년 결산')}<main class="wrap"><div class="head" style="justify-content:flex-start;align-items:center;flex-wrap:nowrap;padding:8px 0 14px"><span class="grade" aria-label="스카우트 등급 ${r.등급}">${r.등급}</span><div><b>${한마디[r.등급]}</b><p class="txt">빈자리를 반영한 6명 합계 ${r.점수}점, 기대치 ${Math.round(r.기대)}점</p></div></div>${전광판({ 본: 0 })}
-  <div class="two"><div><h2 style="margin:22px 0 10px">내가 뽑은 6명</h2>${r.내것.map(p => 칸(p, `${Math.ceil(p.순번 / 10)}라운드, 전체 ${p.순번}순위 · 커리어 ${p.점수}점${배수글(p, r.배수.get(p))}`, 상세(p))).join('')}</div>
-  <div><h2 style="margin:22px 0 10px">놓친 스타</h2>${m.length ? m.map(p => 칸(p, `${구단들[p.팀]}, ${Math.ceil(p.순번 / 10)}라운드 · 내가 처음 지나친 때 ${p.거른라운드}라운드`, 상세(p))).join('') : '<p class="txt">놓친 스타가 없습니다.</p>'}
-  <section class="sec"><h3>스카우트들의 버릇</h3>${G.스카우트.map(q => `<div class="op"><b>${q.이름}</b><p class="txt">${성향설명[q.성향]}</p></div>`).join('')}</section>
-  <section class="sec"><h3>결과 카드</h3><p class="lab" style="margin-bottom:8px">버튼이 안 되면 그림을 길게 눌러 저장하세요.</p><img class="cardimg" id="card" alt="스카우트 등급과 내 선수 6명의 결과 카드"></section></div></div></main>
-  <div class="foot"><button data-a="새로">${확인중 === '새' ? '이 결과가 지워집니다. 새 판 시작' : '새 판 시작'}</button><button class="main" data-a="카드저장">카드 이미지 저장</button></div>`;
+/* ---------- 리그 ---------- */
+function 리그화면(){
+  const 해 = 마지막해(), 표 = [...G.순서].reverse(), 뛴 = t => G.명부.map(q => [q, q.시즌[q.시즌.length - 1]]).filter(([, s]) => s && s.해 === 해 && s.역할 > 0 && s.투수 === t && (!규정만 || (t ? s.이닝 >= 설정.투구.규정이닝 : s.타석 >= 설정.타격.규정타석)));
+  let 속 = '';
+  if(리그탭 === '순위') 속 = `<div class="box"><table><thead><tr><th class="l">순위</th><th class="l">구단</th><th>승</th><th>패</th><th class="l">감독</th></tr></thead><tbody>${표.map((t, i) => { const m = G.감독[t]; return `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]}</td><td>${G.작년승[i]}</td><td>${144 - G.작년승[i]}</td><td class="l k">${m.g ? 사람링크(m.g, m.이름) : m.이름} <span class="lab">${m.해 ? m.해 + '년째' : '새로 부임'}</span></td></tr>`; }).join('')}</tbody></table></div>${G.연표[해] ? `<h3 style="margin-top:18px">수상</h3>${상표(G.연표[해].상)}` : ''}<p class="lab" style="margin-top:8px">감독 이름에 밑줄이 있으면 이 리그에서 뛰었던 선수입니다.</p>`;
+  else if(리그탭 === '타자' || 리그탭 === '투수') 속 = `<div class="row"><button data-a="규정" aria-pressed="${규정만}" class="${규정만 ? 'on' : ''}">${리그탭 === '타자' ? '규정타석' : '규정이닝'} 이상만</button><span class="lab" style="align-self:center">항목을 누르면 그 기록으로 30위까지 줄 세웁니다</span></div>${기록판(뛴(리그탭 === '투수'), 리그탭 === '투수' ? '투' : '야')}${용어}`;
+  else 속 = `<div class="hls">${[['WAR','통산 WAR'],['안타','통산 안타'],['홈런','통산 홈런'],['도루','통산 도루'],['승','통산 다승'],['탈삼진','통산 탈삼진'],['세이브','통산 세이브']].map(([k, n]) => `<div><h3>${n}</h3>${역대(G, k).map((q, i) => `<p class="hl ${내사람(q) ? 'mine' : ''}"><span><span class="lab">${i + 1}</span> ${사람링크(q.g, q.이름)} <span class="lab">${q.상태 === '현역' ? '현역' : ''}</span></span><span class="num">${k === 'WAR' ? q.통산[k].toFixed(1) : q.통산[k]}</span></p>`).join('')}</div>`).join('')}</div>`;
+  return `${상단('리그')}<main class="wrap">${작은탭('리그탭', 리그탭, ['순위','타자','투수','역대'])}<p class="lab" style="margin:10px 0">${리그탭 === '역대' ? '색칠된 줄은 내가 뽑은 선수입니다' : 해 >= 1 ? `${해}년 차 시즌` : '작년 시즌'}</p>${속}</main>`;
 }
+
+/* ---------- 역사: 내가 뽑은 사람들 ---------- */
+function 역사화면(){
+  const 내 = G.명부.filter(내사람), 사 = { 선수: 역사선수, 지명: 역사기수, 전당: 역사전당, 평가: 역사평가, 보관: 역사보관 };
+  return `${상단('역사')}<main class="wrap">${작은탭('역사탭', 역사탭, Object.keys(사))}<div style="height:12px"></div>${사[역사탭](내)}</main>`;
+}
+function 역사선수(내){
+  const 거 = { 전체: () => true, 현역: q => q.상태 === '현역', 은퇴: q => q.상태 !== '현역', 지도자: q => q.지도 }, 줄 = { 최근: (a, b) => b.지해 - a.지해 || a.순번 - b.순번, WAR: (a, b) => b.통산.WAR - a.통산.WAR, 역할: (a, b) => b.횟수[3] * 10 + b.횟수[2] - a.횟수[3] * 10 - a.횟수[2] };
+  if(!내.length) return '<p class="txt">첫 드래프트를 마치면 여기에 선수가 쌓이기 시작합니다. 은퇴해도, 방출돼도 지워지지 않습니다.</p>';
+  const l = 내.filter(거[사람필터]).sort(줄[사람정렬]);
+  return `<div class="row">${Object.keys(거).map(k => `<button data-a="사람필터" data-v="${k}" aria-pressed="${사람필터 === k}" class="${사람필터 === k ? 'on' : ''}">${k} ${내.filter(거[k]).length}</button>`).join('')}</div><div class="row"><label class="sel"><span class="lab">정렬</span><select data-psort>${[['최근','최근 지명 순'],['WAR','통산 WAR 순'],['역할','스타 시즌 순']].map(([k, t]) => `<option value="${k}" ${사람정렬 === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div><div class="plist">${l.map(사람줄).join('')}</div>${l.length ? '' : '<p class="txt" style="margin-top:10px">아직 없습니다.</p>'}`;
+}
+function 역사기수(){
+  const l = Object.values(G.기수).sort((a, b) => b.해 - a.해); if(!l.length) return '<p class="txt">아직 지명 기록이 없습니다.</p>';
+  return l.map(n => { const 내 = n.표.filter(x => x[2] === 0), 열림 = 연기수 === n.해, r = 기수평가(G, n.해);
+    return `<section class="sec"><button class="cls" data-a="기수열기" data-v="${n.해}" aria-expanded="${열림}"><span><b>${n.해}년 차 드래프트</b><br><span class="lab">${n.등급 ? `합계 ${n.점수}점, 기대치 ${n.기대}점` : `${10 - r.년}년 뒤 평가 · 지금 ${부호(Math.round(r.차이))}점`}</span></span><span class="num g2">${n.등급 || '–'}</span></button>
+    <p class="names">${내.map(x => `<span>${사람링크(x[4], x[0])} <span class="lab">${n.등급 || 찾기(x[4]).상태 !== '현역' ? 결말이름[x[5]] : 현상태(찾기(x[4]))}</span></span>`).join(' ')}</p>
+    ${열림 ? `${n.놓친 && n.놓친.length ? `<h3 style="margin-top:10px">지나친 스타</h3><p class="names">${n.놓친.map(id => 찾기(id)).filter(Boolean).map(q => `<span>${사람링크(q.g, q.이름)} <span class="lab">${Math.ceil(q.순번 / 10)}라운드 ${구단들[q.팀0].split(' ')[0]}</span></span>`).join(' ')}</p>` : ''}<div class="box" style="margin-top:10px" data-scroll="기수"><table><thead><tr><th class="l">순번</th><th class="l">선수</th><th class="l">구단</th><th>지금까지</th><th>WAR</th></tr></thead><tbody>${n.표.map(x => `<tr class="${x[2] === 0 ? 'on' : ''}"><td class="l">${x[3]}</td><td class="l k">${사람링크(x[4], x[0])} <span class="lab">${x[1]}</span></td><td class="l k">${구단들[x[2]].split(' ')[0]}</td><td class="k">${결말이름[x[5]] === '정착 실패' && !n.등급 ? '–' : 결말이름[x[5]]}</td><td>${x[6].toFixed(1)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`; }).join('');
+}
+function 역사전당(내){
+  const 전 = 내.filter(q => q.전당), 결 = 내.filter(q => q.결번), 지 = 내.filter(q => q.지도), 남 = G.명부.filter(q => q.전당 && !내사람(q)).sort((a, b) => b.전당 - a.전당);
+  const 칸 = (t, l, 없) => `<section class="sec"><h3>${t} ${l.length}명</h3>${l.length ? `<div class="plist">${l.map(사람줄).join('')}</div>` : `<p class="txt">${없}</p>`}</section>`;
+  return 칸('내가 뽑은 명예의 전당', 전, `큰 업적을 남기고 은퇴하면 이름이 걸립니다. 명예 점수 ${설정.레거시.명예의전당}점이 필요합니다.`) + 칸('영구결번', 결, '한 구단에서 오래 빛난 선수의 등번호는 아무도 달 수 없습니다.') + 칸('코치와 감독이 된 제자', 지.sort((a, b) => (b.지도.역 === '감독') - (a.지도.역 === '감독') || b.지도.우승 - a.지도.우승), '은퇴한 선수 가운데 몇 명이 지도자의 길을 갑니다.') + `<section class="sec"><h3>다른 구단의 명예의 전당 ${남.length}명</h3><p class="names">${남.map(q => 사람링크(q.g, q.이름)).join(' ')}</p></section>`;
+}
+function 신뢰그림(l){
+  const X = i => 30 + (l.length === 1 ? 0 : i * 300 / (l.length - 1)), Y = v => 110 - v;
+  return `<svg viewBox="0 0 340 128" width="100%" style="max-width:640px" role="img" aria-label="해마다 단장의 신뢰: ${l.map(x => x[1]).join(', ')}">${[0, 50, 100].map(v => `<line x1="30" x2="334" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="24" y="${Y(v) + 4}" text-anchor="end" fill="var(--chalk-3)" style="font:600 11px var(--font-num)">${v}</text>`).join('')}<polyline points="${l.map((x, i) => X(i) + ',' + Y(x[1])).join(' ')}" fill="none" stroke="var(--chalk)" stroke-width="2"/><circle cx="${X(l.length - 1)}" cy="${Y(l[l.length - 1][1])}" r="4" fill="var(--chalk)"/><text x="30" y="125" fill="var(--chalk-3)" style="font:500 11px var(--font-ko)">${l[0][0]}년 차</text><text x="334" y="125" text-anchor="end" fill="var(--chalk-3)" style="font:500 11px var(--font-ko)">${l[l.length - 1][0]}년 차</text></svg>`;
+}
+function 역사평가(){
+  const l = Object.entries(G.연표).map(([k, v]) => [+k, v]).sort((a, b) => a[0] - b[0]); if(!l.length) return '<p class="txt">첫 시즌이 끝나면 단장의 평가가 시작됩니다.</p>';
+  const 등 = Object.values(G.기수).filter(n => n.등급), 버릇 = G.스카우트.filter(u => u.수);
+  return `<h2>${신뢰말(G.신뢰)}</h2><p class="txt">단장의 신뢰 ${G.신뢰}점. 내가 뽑은 선수가 지명 순번보다 잘하면 오르고, 못하면 내려갑니다.</p>${신뢰그림(l.map(([k, v]) => [k, v.신뢰]))}
+  ${등.length ? `<h3 style="margin-top:14px">드래프트 등급</h3><p class="names">${등.map(n => `<span><span class="lab">${n.해}년 차</span> <b class="num">${n.등급}</b></span>`).join(' ')}</p>` : ''}
+  <section class="sec" style="margin-top:14px"><h3>스카우트들의 적중률</h3>${버릇.length ? `<div class="box"><table><thead><tr><th class="l">이름</th><th>평가한 선수</th><th>평균 오차</th><th>버릇</th></tr></thead><tbody>${버릇.map(u => { const m = u.합 / u.수; return `<tr><td class="l k">${u.이름}</td><td>${u.수}명</td><td>±${(u.절 / u.수).toFixed(1)}</td><td class="k">${m > 3 ? `후함 ${F.s1(m)}` : m < -3 ? `짬 ${F.s1(m)}` : '치우침 없음'}</td></tr>`; }).join('')}</tbody></table></div><p class="lab" style="margin-top:6px">10년이 지나 정답이 드러난 선수로 계산합니다. 의견을 읽을 때 참고하세요.</p>` : '<p class="txt">첫 드래프트의 10년 평가가 나오면 누구 말이 맞았는지 알 수 있습니다. 네 사람의 버릇은 이 커리어 내내 같습니다.</p>'}</section>
+  <section class="sec"><h3>연표</h3><ul class="news">${[...l].reverse().map(([k, v]) => `<li><b>${k}년 차</b> <span class="lab">${v.내순위}위${v.내순위 === 1 ? ' 우승' : ''} · 고과 ${부호(v.고과)} · 신뢰 ${v.신뢰}</span>${v.일.length ? `<br>${v.일.slice(0, 상세 ? 6 : 3).map(x => `${사람링크(x[0], x[1])} <span class="txt">${x[2]}</span>`).join('<br>')}` : ''}</li>`).join('')}</ul></section>
+  <section class="sec"><h3>커리어 카드</h3><p class="lab" style="margin-bottom:8px">버튼이 안 되면 그림을 길게 눌러 저장하세요.</p><img class="cardimg" id="card" alt="스카우트 커리어 요약 카드"><div class="row"><button class="main" data-a="카드저장">카드 이미지 저장</button></div></section>`;
+}
+function 역사보관(){
+  const 지남 = G.해 - G.백업해;
+  return `<h2>기록 보관</h2><p class="txt" style="margin:6px 0 12px">누를 때마다 이 브라우저에 자동으로 저장됩니다. 하지만 브라우저 기록을 지우거나 휴대폰을 바꾸면 함께 사라집니다. 파일로 저장해 두면 언제든 되살릴 수 있습니다.</p>
+  <p class="${G.백업해 && 지남 < 5 ? 'lab' : 'warn'}">${G.백업해 ? (지남 ? `마지막으로 파일에 저장한 때: ${G.백업해}년 차 (${지남}년 전)` : '올해 파일로 저장했습니다') : '아직 파일로 저장한 적이 없습니다'}</p>
+  <div class="btns2"><button class="main" data-a="백업">파일로 저장하기</button>${파일고르기}<button data-a="표지로">커리어 목록으로</button>${테마버튼()}</div>${안내 ? `<p class="warn">${안내}</p>` : ''}
+  <p class="lab" style="margin-top:12px">불러온 파일은 빈 칸에 새로 들어갑니다. 지금 하는 커리어를 덮어쓰지 않습니다. 커리어는 ${칸수}개까지 둘 수 있습니다.</p>`;
+}
+
+/* ---------- 인물: 한 선수의 일생 ---------- */
+function 인물화면(){
+  const q = 찾기(보는사람); if(!q){ 화면 = 돌아갈; return 화면들()[화면](); }
+  const 내 = 내사람(q), 공개 = 정답공개(G, q), b = q.본, 종류 = [...new Set([...(q.통산.이닝 ? ['투'] : []), ...(q.통산.타석 ? ['야'] : [])])];
+  const 어릴 = { ...q, 투수: q.지투수, 자리: q.지자리, 팀: q.팀0 };
+  const 간단 = `<div class="box"><table><tbody>${q.시즌.map(s => `<tr><td class="l" style="vertical-align:top;padding-top:7px">${s.해}년 차<br><span class="lab">${s.나이}세</span></td><td class="l k" style="white-space:normal;padding:6px 8px"><b>${s.결장 ? '재활' : 역할이름[s.역할]}</b> ${s.역할 ? 시즌성적(s) : ''}${s.WAR !== undefined ? ` <span class="lab">WAR ${s.WAR.toFixed(1)}</span>` : ''}${s.사건.length ? `<br><span class="lab">${s.사건.map(e => e.글).join('. ')}.</span>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  const 자세히 = 종류.map(t => { const l = q.시즌.filter(s => s.역할 && s.투수 === (t === '투')), 열 = 상세열[t], 통 = 지표(q.통산, t === '투'); delete 통.구속; if(종류.length > 1) delete 통.WAR; return `<div class="box" style="margin-bottom:10px" data-scroll="일생${t}"><table class="stats"><thead><tr><th class="l">시즌</th>${열.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${l.map(s => { const z = 지표(s, t === '투'); return `<tr><td class="l">${s.해}년 차 <span class="lab">${s.나이}세 ${s.자리}</span></td>${열.map(([k, , f]) => `<td>${칸값(z, k, f)}</td>`).join('')}</tr>`; }).join('')}<tr class="on"><td class="l">통산</td>${열.map(([k, , f]) => `<td>${칸값(통, k, f)}</td>`).join('')}</tr></tbody></table></div>`; }).join('');
+  return `${상단(q.이름)}<main class="wrap"><button class="link" data-a="뒤로" style="min-height:36px">‹ 돌아가기</button>
+  <div class="then" style="margin-top:6px">${얼굴(어릴, { 크기: 84 })}<span aria-hidden="true">›</span>${사람얼굴(q, 84)}<div><h2>${q.이름}</h2><p class="lab">${구단들[q.팀]} ${q.번호}번</p><b>${현상태(q)}</b></div></div>
+  <div class="facts">${[['나이', 지금살(q) + '세'],['자리', q.투수 ? (q.선발 ? '선발 투수' : '불펜 투수') : q.자리],['유형', q.유형],['키', q.기록.키 + 'cm'],['몸무게', q.기록.몸무게 + 'kg'],['학교', q.학교],['지명', q.지해 < 1 ? '옛 선수' : `${지명글(q)}, 전체 ${q.순번}순위`],['WAR', q.통산.WAR.toFixed(1)]].map(([a, c]) => `<span><span class="lab">${a}</span> <span class="num">${c}</span></span>`).join('')}</div>
+  ${훈장(q) ? `<p class="warn" style="margin-top:8px">${훈장(q)}</p>` : ''}<div style="margin-top:10px">${발자취(q)}</div><p style="margin-top:4px">${통산글(q)}</p>
+  <div class="two"><div><section class="sec"><h3>${내 ? '걸어온 길' : '가장 최근 시즌'}</h3>${q.시즌.length ? (상세 && 종류.length ? 자세히 + `<details><summary>해마다 있었던 일</summary>${간단}</details>${용어}` : 간단) : '<p class="txt">곧 첫 시즌을 치릅니다.</p>'}${!상세 && 종류.length ? '<p class="lab" style="margin-top:6px">위쪽의 상세를 켜면 WAR, FIP, wRC+ 같은 세부 기록이 해마다 나옵니다.</p>' : ''}</section>
+  ${q.지도 ? `<section class="sec"><h3>지도자 생활</h3>${q.지도.승 ? `<p>감독 통산 <span class="num">${q.지도.승}승 ${q.지도.패}패</span>, 우승 <span class="num">${q.지도.우승}번</span></p>` : ''}<ul class="news">${q.지도.이력.map(([y, 말, t]) => `<li><b>${y}년 차</b> ${구단들[t]} ${말}</li>`).join('')}</ul></section>` : ''}</div>
+  <div>${b ? `<section class="sec"><h3>그때 내 보고서</h3><p class="lab" style="margin-bottom:9px">미래 가치 추정 ${b.fv} ±${b.o}${공개 ? `, 실제 <b class="num" style="font-size:16px;color:var(--chalk)">${q.fv}</b>` : ''}</p>${GradeBand(null, b.fv, b.o, { big: true, real: 공개 ? q.fv : undefined })}<div class="scale"><span>20</span><span>30</span><span>40 백업</span><span>50 주전</span><span>60</span><span>70</span><span>80</span></div>
+  ${b.메모 ? `<p style="margin-top:8px">내 메모: ${esc(b.메모)}</p>` : ''}${!내 && b.거른 ? `<p class="lab" style="margin-top:8px">${b.거른}라운드에서 처음 지나쳤습니다.</p>` : ''}
+  ${b.의견 && b.의견[0].글 ? b.의견.map(o => `<div class="op"><b>${G.스카우트[o.누구].이름}</b><span class="lab">미래 가치 <span class="gc" style="--c:${등급색(o.fv)}">${o.fv}</span></span><p class="txt">${o.글}</p></div>`).join('') : ''}
+  ${b.추정 ? `<details ${상세 ? 'open' : ''}><summary>능력 평가${공개 ? '와 정답' : ''}</summary>${능력평가({ 투수: q.지투수, id: 'x' + q.g, 진짜: { 미래: b.미래 } }, b.추정, 공개)}<p class="lab" style="margin:6px 0">${공개 ? '위쪽 세모가 실제 미래 능력입니다.' : '정답은 10년이 지나거나 유니폼을 벗으면 공개됩니다.'}</p></details><details><summary>고교 기록</summary><div class="hls"><div>${[...기록표[q.지투수 ? '투' : '야'], ...측정표[q.지투수 ? '투' : '야']].map(([k, n, f]) => `<p class="hl"><span>${n}</span><span class="num">${값글({ 기록: b.기록 }, k, f)}</span></p>`).join('')}</div></div></details>` : ''}
+  ${공개 ? `<div class="facts">${[['지명 때 실력','현재능력'],['잠재력','잠재력'],['멘탈','멘탈'],['내구성','내구성'],['성장 속도','성장속도']].map(([t, k]) => `<span><span class="lab">${t}</span> <span class="num">${Math.round(q.h[k])}</span></span>`).join('')}</div>` : '<p class="lab" style="margin-top:8px">잠재력과 멘탈의 정답은 아직 비밀입니다.</p>'}</section>` : ''}</div></div></main>`;
+}
+const 한마디 = { S: '이 드래프트는 오래 이야기될 겁니다.', A: '구단이 재계약 서류를 들고 왔습니다.', B: '눈이 좋다는 말을 들을 만합니다.', C: '본전은 했습니다.', D: '단장이 말없이 창밖을 봅니다.', F: '기록지를 처음부터 다시 읽어야 합니다.' };
+
+/* ---------- 커리어 카드 그림 ---------- */
 const 그림으로 = svg => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
 async function 카드그리기(){
-  const 얼굴들 = await Promise.all(내선수들().map(p => 그림으로(끝얼굴(p, 240))));
-  const r = 등급매기기(G), m = 놓친스타(G), c = document.createElement('canvas'), W = 1080, H = 1500; c.width = W; c.height = H;
+  const 내 = G.명부.filter(내사람), 뽑 = [...내].sort((a, b) => b.통산.WAR - a.통산.WAR).slice(0, 6), 얼굴들 = await Promise.all(뽑.map(q => 그림으로(사람얼굴(q, 240)))), 해 = 마지막해();
+  const c = document.createElement('canvas'), W = 1080, H = 1500; c.width = W; c.height = H;
   const x = c.getContext('2d'), css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim(), 고 = v('--font-ko'), 숫 = v('--font-num');
   const 글 = (t, px, py, f, col = '--chalk', al = 'left', mw) => { x.font = f; x.fillStyle = v(col); x.textAlign = al; mw ? x.fillText(t, px, py, mw) : x.fillText(t, px, py); };
   const 선 = (y, h, col) => { x.fillStyle = v(col); x.fillRect(60, y, 960, h); };
   x.fillStyle = v('--field'); x.fillRect(0, 0, W, H); x.fillStyle = v('--scoreboard'); x.fillRect(0, 0, W, 330);
-  글(구단들[0] + ' 스카우트 팀', 60, 86, `500 30px ${고}`, '--chalk-3'); 글('10년 결산', 60, 162, `900 68px ${고}`);
-  글(한마디[r.등급], 60, 232, `700 34px ${고}`); 글(`합계 ${r.점수}점, 기대치 ${Math.round(r.기대)}점`, 60, 282, `500 30px ${고}`, '--chalk-2'); 글(r.등급, 1020, 262, `700 270px ${숫}`, '--chalk', 'right');
-  선(330, 3, '--line-strong');
-  r.내것.forEach((p, i) => { const y = 333 + i * 164;
-    글(`${Math.ceil(p.순번 / 10)}R`, 60, y + 62, `700 38px ${숫}`, '--chalk-3'); if(얼굴들[i]) x.drawImage(얼굴들[i], 120, y + 14, 134, 134); 글(p.이름, 276, y + 62, `900 44px ${고}`); 글(`${p.자리}, ${p.유형}`, 436, y + 60, `500 28px ${고}`, '--chalk-3'); 글(결말이름[p.결말], 1020, y + 62, `700 38px ${고}`, '--chalk', 'right');
-    글(통산글(p), 276, y + 108, `600 30px ${숫}`, '--chalk-2', 'left', 744);
-    for(let s = 0; s < 10; s++){ const q = p.시즌[s], bx = 276 + s * 75; x.fillStyle = v('--line-soft'); x.fillRect(bx, y + 122, 69, 28); if(q && q.역할){ x.fillStyle = v('--chalk'); x.fillRect(bx, y + 150 - q.역할 * 9.3, 69, q.역할 * 9.3); } }
+  글(구단들[0] + ' 스카우트 팀', 60, 86, `500 30px ${고}`, '--chalk-3'); 글(`스카우트 ${해}년`, 60, 166, `900 72px ${고}`); 글(`단장의 신뢰: ${신뢰말(G.신뢰)}`, 60, 234, `700 34px ${고}`);
+  글(`지명 ${내.length}명, 스타 ${내.filter(q => 결말(q) === 3).length}명, 우승 ${Object.values(G.연표).filter(y => y.내순위 === 1).length}번`, 60, 284, `500 30px ${고}`, '--chalk-2'); 글(String(G.신뢰), 1020, 262, `700 230px ${숫}`, '--chalk', 'right'); 선(330, 3, '--line-strong');
+  뽑.forEach((q, i) => { const y = 333 + i * 164;
+    글(String(i + 1), 60, y + 62, `700 38px ${숫}`, '--chalk-3'); if(얼굴들[i]) x.drawImage(얼굴들[i], 120, y + 14, 134, 134); 글(q.이름, 276, y + 62, `900 44px ${고}`); 글(`${q.투수 ? '투수' : q.자리}, ${지명글(q)}`, 436, y + 60, `500 28px ${고}`, '--chalk-3'); 글(`WAR ${q.통산.WAR.toFixed(1)}`, 1020, y + 62, `700 38px ${숫}`, '--chalk', 'right');
+    글(통산글(q), 276, y + 106, `600 30px ${숫}`, '--chalk-2', 'left', 744); const n = Math.max(12, q.역.length), 폭 = 744 / n; for(let s = 0; s < n; s++){ const bx = 276 + s * 폭; x.fillStyle = v('--line-soft'); x.fillRect(bx, y + 122, 폭 - 5, 28); const r = +q.역[s] || 0; if(r){ x.fillStyle = v('--chalk'); x.fillRect(bx, y + 150 - r * 9.3, 폭 - 5, r * 9.3); } }
     선(y + 162, 2, '--line'); });
-  글(m.length ? '놓친 스타' : '놓친 스타 없음', 60, 1382, `700 32px ${고}`, '--chalk-3');
-  if(m.length) 글(m.slice(0, 3).map(p => `${p.이름} (${Math.ceil(p.순번 / 10)}R)`).join(', ') + (m.length > 3 ? ` 외 ${m.length - 3}명` : ''), 60, 1430, `700 34px ${고}`, '--chalk', 'left', 960);
-  글('칸은 1년 차부터 10년 차까지, 높을수록 큰 역할', 1020, 1382, `500 24px ${고}`, '--chalk-3', 'right');
-  return c;
+  글('내가 남긴 것', 60, 1382, `700 32px ${고}`, '--chalk-3'); 글(`명예의 전당 ${내.filter(q => q.전당).length}명, 영구결번 ${내.filter(q => q.결번).length}명, 지도자 ${내.filter(q => q.지도).length}명`, 60, 1430, `700 34px ${고}`, '--chalk', 'left', 960);
+  글('칸은 한 시즌, 높을수록 큰 역할', 1020, 1382, `500 24px ${고}`, '--chalk-3', 'right'); return c;
 }
 function 카드붙이기(){
-  const 넣기 = () => { const i = document.getElementById('card'); if(i && 카드주소) i.src = 카드주소; };
-  if(카드주소) return 넣기();
-  Promise.all(['600 30px', '700 30px'].map(f => document.fonts.load(f + ' "Barlow Semi Condensed"'))).catch(() => {}).then(카드그리기).then(c => { if(G.단계 !== '결과') return; 카드주소 = c.toDataURL('image/png'); 넣기(); });
+  const 넣기 = () => { const i = document.getElementById('card'); if(i && 카드주소) i.src = 카드주소; }; if(카드주소) return 넣기();
+  Promise.all(['600 30px', '700 30px'].map(f => document.fonts.load(f + ' "Barlow Semi Condensed"'))).catch(() => {}).then(카드그리기).then(c => { 카드주소 = c.toDataURL('image/png'); 넣기(); });
 }
+const 내려받기 = (blob, 이름) => { const l = document.createElement('a'), u = URL.createObjectURL(blob); l.href = u; l.download = 이름; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); };
 
 /* ---------- 버튼 처리 ---------- */
-$app.addEventListener('input', e => { if(e.target.dataset.memo !== undefined){ G.선수[+e.target.dataset.memo].메모 = e.target.value; 저장(); } });
-$app.addEventListener('click', e => {
+let 메모때 = null;
+function 화면초기화(){ 화면 = G.단계 === '시즌' ? '시즌' : G.단계 === '지명' ? '드래프트' : '보드'; 탭 = '요약'; 새자료 = null; 굴리는중 = false; 필터 = '전체'; 보기 = '능력'; 모음 = ''; 정렬 = { k: '성적', d: -1 }; 고른 = []; 후보 = null; 확률때 = ''; 카드주소 = null; 연기수 = null; 전체명단 = false; 안내 = ''; const l = 명단(); 보는선수 = l.length ? l[0].id : 0; for(const o of [스크롤, 띠기억, 쪽위치]) for(const k in o) delete o[k]; }
+$app.addEventListener('input', e => { if(e.target.dataset.memo !== undefined){ G.선수[+e.target.dataset.memo].메모 = e.target.value; clearTimeout(메모때); 메모때 = setTimeout(저장, 300); } });
+$app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if(!b || b.disabled) return;
-  const a = b.dataset.a, v = b.dataset.v, 전 = 확인중; 확인중 = null; let 위 = false;
-  if(a === '새로'){
-    if(G && 전 !== '새'){ 확인중 = '새'; return 그리기(); }
-    G = 새게임((Math.random() * 4294967296) | 0); 화면 = '보드'; 탭 = '요약'; 새자료 = null; 굴리는중 = false; 필터 = '전체'; 보기 = '능력'; 모음 = ''; 정렬 = { k: '성적', d: -1 }; 고른 = []; 후보 = null; 확률때 = -1; 자동 = true; 보는해 = 1; 카드주소 = null; 위 = true;
-    보는선수 = 명단()[0].id; for(const k in 스크롤) delete 스크롤[k]; for(const k in 띠기억) delete 띠기억[k]; for(const k in 쪽위치) delete 쪽위치[k];
-  } else if(a === '굴리기') return 굴리기();
+  const a = b.dataset.a, v = b.dataset.v, 전 = 확인중; 확인중 = null; let 위 = false; const 만 = () => 그리기();
+  if(a === '새로'){ 칸 = +v; G = 새게임((Math.random() * 4294967296) | 0); 명부바뀜 = true; 화면초기화(); 위 = true; if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
+  else if(a === '이어하기'){ if(!G || 칸 !== +v){ const g = await 불러오기(+v); if(!g){ 안내 = '저장된 기록을 읽지 못했습니다.'; return 만(); } G = g; 칸 = +v; 명부바뀜 = false; } 씨앗 = G.rs; 화면초기화(); return 그리기(true); }
+  else if(a === '삭제'){ if(전 !== 'x' + v){ 확인중 = 'x' + v; return 만(); } delete 목차[v]; if(+v === 칸) G = null; await 창고.쓰기({ [v + ':본']: null, [v + ':명부']: null, 목차: JSON.stringify(목차) }); return 만(); }
+  else if(a === '표지로'){ 화면 = '표지'; 안내 = ''; return 그리기(true); }
+  else if(a === '테마'){ const k = Object.keys(테마들); 테마 = k[(k.indexOf(테마) + 1) % k.length]; document.documentElement.dataset.theme = 테마; 작은저장.쓰기(테마키, 테마); 카드주소 = null; return 만(); }
+  else if(a === '상세'){ 상세 = !상세; 작은저장.쓰기(상세키, 상세 ? '1' : '0'); return 만(); }
+  else if(a === '굴리기') return 굴리기();
   else if(a === '굴림끝'){ G.굴림 = 2; 위 = true; }
-  else if(a === '이어하기'){ 화면 = G.단계 === '지명' ? '드래프트' : '보드'; 보는해 = G.본연차 || 1; 씨앗 = G.rs; const l = 명단(); 보는선수 = l.length ? l[0].id : 0; 위 = true; }
-  else if(a === '테마'){ const k = Object.keys(테마들); 테마 = k[(k.indexOf(테마) + 1) % k.length]; document.documentElement.dataset.theme = 테마; 저장소.쓰기(테마키, 테마); 카드주소 = null; return 그리기(); }
-  else if(a === '화면'){ 쪽위치[화면] = scrollY; 화면 = v; 서랍 = false; 그리기(true); scrollTo(0, 쪽위치[v] || 0); return; }
-  else if(a === '리포트'){ 쪽위치[화면] = scrollY; 보는선수 = +v; 화면 = '리포트'; 서랍 = false; 설명 = null; 새자료 = null; 위 = true; }
-  else if(a === '탭'){ 탭 = v; if(새자료) 새자료.탭 = 새자료.탭.filter(x => x !== v); return 그리기(); }
+  else if(a === '화면'){ 쪽위치[화면] = scrollY; 화면 = v; 서랍 = false; 안내 = ''; 그리기(true); scrollTo(0, 쪽위치[v] || 0); return; }
+  else if(a === '인물'){ if(화면 !== '인물'){ 돌아갈 = 화면; 쪽위치[화면] = scrollY; } 보는사람 = +v; 화면 = '인물'; return 그리기(true); }
+  else if(a === '뒤로'){ 화면 = 돌아갈; 그리기(true); scrollTo(0, 쪽위치[화면] || 0); return; }
+  else if(a === '리그탭'){ 리그탭 = v; 순위정렬 = { k: 'WAR', d: -1 }; return 만(); }
+  else if(a === '역사탭'){ 역사탭 = v; 안내 = ''; return 만(); }
+  else if(a === '사람필터'){ 사람필터 = v; return 만(); }
+  else if(a === '규정'){ 규정만 = !규정만; return 만(); }
+  else if(a === '순위정렬'){ 순위정렬 = 순위정렬.k === v ? { k: v, d: -순위정렬.d } : { k: v, d: +b.dataset.d }; return 만(); }
+  else if(a === '기수열기'){ 연기수 = 연기수 === +v ? null : +v; return 만(); }
+  else if(a === '기수보기'){ 쪽위치[화면] = scrollY; 화면 = '역사'; 역사탭 = '지명'; 연기수 = +v; 그리기(true); const x = $app.querySelector(`[data-a=기수열기][data-v="${v}"]`); if(x) scrollTo(0, x.getBoundingClientRect().top + scrollY - 70); return; }
+  else if(a === '명단열기'){ 전체명단 = !전체명단; return 그리기(true); }
+  else if(a === '리포트'){ if(화면 !== '리포트') 이전화면 = 화면; 쪽위치[화면] = scrollY; 보는선수 = +v; 화면 = '리포트'; 서랍 = false; 설명 = null; 새자료 = null; 위 = true; }
+  else if(a === '리포트닫기'){ 화면 = 이전화면; 그리기(true); scrollTo(0, 쪽위치[화면] || 0); return; }
+  else if(a === '탭'){ 탭 = v; if(새자료) 새자료.탭 = 새자료.탭.filter(x => x !== v); return 만(); }
   else if(a === '비교담기'){ const id = +v; 고른 = 고른.includes(id) ? 고른.filter(x => x !== id) : [...고른, id].slice(-4); }
-  else if(a === '서랍'){ 서랍 = !서랍; return 그리기(); }
-  else if(a === '설명'){ 설명 = 설명 === v ? null : v; return 그리기(); }
-  else if(a === '필터'){ 필터 = v; if(!['이름','위치','성적','나이','fv','오차','조사','메모','상대','확률'].includes(정렬.k)) 정렬 = { k: '성적', d: -1 }; }
-  else if(a === '보기') 보기 = v;
-  else if(a === '모음') 모음 = 모음 === v ? '' : v;
-  else if(a === '정렬'){ 정렬 = 정렬.k === v ? { k: v, d: -정렬.d } : { k: v, d: +b.dataset.d }; }
-  else if(a === '줄'){ const id = +v; if(화면 === '드래프트') 후보 = 후보 === id ? null : id; else if(고른.includes(id)) 고른 = 고른.filter(x => x !== id); else 고른 = [...고른, id].slice(-4); }
-  else if(a === '비교지움') 고른 = [];
+  else if(a === '서랍'){ 서랍 = !서랍; return 만(); }
+  else if(a === '설명'){ 설명 = 설명 === v ? null : v; return 만(); }
+  else if(a === '필터'){ 필터 = v; if(!['이름','위치','성적','나이','fv','오차','조사','메모','상대','확률'].includes(정렬.k)) 정렬 = { k: '성적', d: -1 }; return 만(); }
+  else if(a === '보기'){ 보기 = v; return 만(); }
+  else if(a === '모음'){ 모음 = 모음 === v ? '' : v; return 만(); }
+  else if(a === '정렬'){ 정렬 = 정렬.k === v ? { k: v, d: -정렬.d } : { k: v, d: +b.dataset.d }; return 만(); }
+  else if(a === '줄'){ const id = +v; if(화면 === '드래프트') 후보 = 후보 === id ? null : id; else if(고른.includes(id)) 고른 = 고른.filter(x => x !== id); else 고른 = [...고른, id].slice(-4); return 만(); }
+  else if(a === '비교지움'){ 고른 = []; return 만(); }
   else if(a === '별') G.선수[+v].별 = !G.선수[+v].별;
   else if(a === '조사'){ const p = G.선수[+v]; if(조사하기(G, +v)) 새자료 = { id: +v, 탭: (p.조사 === 1 ? ['기록'] : ['의견']).filter(x => x !== 탭) }; }
+  else if(a === '맡기기') 조사맡기기(G);
   else if(a === '후보로'){ 후보 = +v; 화면 = '드래프트'; 위 = true; }
-  else if(a === '드래프트'){
-    if(G.포인트 > 0 && 전 !== '장'){ 확인중 = '장'; return 그리기(); }
-    G.단계 = '지명'; 씨앗 = G.rs; 내차례까지(G); 위 = true;
-  } else if(a === '지명'){
-    if(전 !== 'p' + v){ 확인중 = 'p' + v; return 그리기(); }
-    내지명(G, +v); 후보 = null; 위 = true;
-  } else if(a === '시즌시작'){ 씨앗 = G.rs; 시즌전부(G); 보는해 = 1; 자동 = true; 위 = true; }
-  else if(a === '해'){ 보는해 = +v; if(보는해 < G.본연차) 자동 = false; }
-  else if(a === '자동'){ 자동 = !자동; if(자동) 보는해 = G.본연차; }
-  else if(a === '다음해'){ G.본연차++; 보는해 = G.본연차; 위 = true; }
-  else if(a === '결과'){ G.단계 = '결과'; 카드주소 = null; 위 = true; }
-  else if(a === '카드저장'){ 카드그리기().then(c => c.toBlob(blob => { const l = document.createElement('a'), u = URL.createObjectURL(blob); l.href = u; l.download = 'scout-card.png'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); }, 'image/png')); return 그리기(); }
+  else if(a === '드래프트' || a === '맡기고시작'){ if(G.단계 !== '조사') return; if(a === '맡기고시작') 조사맡기기(G); G.단계 = '지명'; 씨앗 = G.rs; 내차례까지(G); 후보 = null; 전체명단 = false; 위 = true; }
+  else if(a === '지명'){ 씨앗 = G.rs; 내지명(G, +v); 후보 = null; 위 = true; }
+  else if(a === '시즌시작'){ if(G.단계 !== '지명' || G.지명.length < 총지명()) return; 씨앗 = G.rs; 한시즌(G); 명부바뀜 = true; 카드주소 = null; 화면 = '시즌'; for(const k in 쪽위치) delete 쪽위치[k]; 위 = true; }
+  else if(a === '다음해'){ 씨앗 = G.rs; if(!다음해(G)) return; 화면초기화(); 위 = true; }
+  else if(a === '백업'){ G.백업해 = G.해; 내려받기(new Blob([저장글(G)], { type: 'application/json' }), `scout-career-${G.해}.json`); 안내 = '파일을 저장했습니다. 휴대폰의 다운로드 폴더에서 찾을 수 있습니다.'; }
+  else if(a === '카드저장'){ 카드그리기().then(c => c.toBlob(x => 내려받기(x, 'scout-card.png'), 'image/png')); return; }
   저장(); 그리기(위);
 });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && 서랍){ 서랍 = false; 그리기(); } });
-$app.addEventListener('change', e => { if(e.target.dataset.sort !== undefined){ const [k, d] = e.target.value.split('|'); 정렬 = { k, d: +d }; 그리기(); } });
+$app.addEventListener('change', async e => { const d = e.target.dataset;
+  if(d.sort !== undefined){ const [k, x] = e.target.value.split('|'); 정렬 = { k, d: +x }; 그리기(); }
+  else if(d.psort !== undefined){ 사람정렬 = e.target.value; 그리기(); }
+  else if(d.file !== undefined && e.target.files[0]){
+    const 빈 = Array.from({ length: 칸수 }, (_, i) => i + 1).find(n => !목차[n]); if(!빈){ 안내 = '빈 칸이 없습니다. 커리어 목록에서 하나를 삭제한 뒤 다시 불러오세요.'; return 그리기(); }
+    try{ const g = 저장풀기(JSON.stringify(씻기(JSON.parse(await e.target.files[0].text())))); 화면들(); G = g; 칸 = 빈; 명부바뀜 = true; 씨앗 = G.rs; 화면초기화(); 저장(); 그리기(true); }catch(x){ 안내 = '이 게임에서 저장한 파일이 아닙니다.'; 그리기(); } } });
 matchMedia('(max-width:719px)').addEventListener('change', () => 그리기());
-G = 불러오기(); 그리기(true);
+창고.열기().then(() => 창고.읽기('목차')).then(t => { try{ 목차 = JSON.parse(t) || {}; }catch(e){ 목차 = {}; } 칸 = +Object.keys(목차)[0] || 1; 그리기(true); });
 }
 </script>
 </body>
