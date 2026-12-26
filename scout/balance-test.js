@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
-const E = new Function(code + ';return {설정,새게임,단서사기,내차례까지,내지명,차례팀,남은선수,AI지명,총지명,시즌전부,등급매기기,놓친스타,기대점수,시즌타율,시즌방어율}')();
+const E = new Function(code + ';return {리포트문장들: [...new Set(Object.values(문장).flat().map(x => x[1].replace(/다$/, "")))], 설정,새게임,단서사기,내차례까지,내지명,차례팀,남은선수,AI지명,총지명,시즌전부,등급매기기,놓친스타,기대점수,시즌타율,시즌방어율}')();
 const N = +process.argv[2] || 1000, pc = (a, b, d = 1) => (100 * a / b).toFixed(d) + '%', avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 
 const 라 = Array.from({ length: 6 }, () => [0, 0, 0, 0]), 순번점수 = Array(60).fill(0), 차이들 = [], 등급수 = {}, 순서차이 = Array.from({ length: 10 }, () => []);
@@ -58,3 +58,8 @@ function 플레이(방식) {
   return { 방식, '기대 대비 점수': avg(d).toFixed(1), 'B 이상': pc((등.S || 0) + (등.A || 0) + (등.B || 0), N), S: pc(등.S || 0, N), F: pc(등.F || 0, N), '평균 놓친 스타': (놓 / N).toFixed(1) };
 }
 console.log('\n[7] 플레이 방식별 성적'); console.table([플레이('무작위'), 플레이('리포트만 읽기'), 플레이('조사')]);
+
+// 문장 점검: 한 판에서 같은 문장이 얼마나 되풀이되는지
+{ let 최다 = 0, 겹침 = 0; const 줄 = [];
+  for (let i = 0; i < 300; i++) { const n = {}; for (const p of E.새게임(9e6 + i).선수) for (const t of E.리포트문장들) if (p.리포트.includes(t)) n[t] = (n[t] || 0) + 1; const v = Object.values(n); 최다 = Math.max(최다, ...v); 겹침 += v.filter(k => k > 1).length; 줄.push(v.reduce((a, b) => a + b, 0)); }
+  console.log(`[8] 리포트 문장 ${E.리포트문장들.length}종, 한 판에 두 번 이상 나온 문장 평균 ${(겹침 / 300).toFixed(1)}종, 한 문장 최다 ${최다}번`); }
