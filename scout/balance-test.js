@@ -16,7 +16,7 @@ function 판단(p){ const e = E.지금추정(p), l = [[e.fv, e.fv오차 / 1.28],
 const 자리값 = { 급함: 3.5, 빈자리: 0, 넘침: -8 };
 const 방식 = {
   '무작위': { 값: p => (p.id * 7919) % 61, 자리: false }, '성적 점수만 보기': { 값: p => (E.성적점수(p) ?? 35) / 3 },
-  '맡기고 추천 1번만 누르기': { 추천: true }, '직접 분석하고 조사하기': { 값: 판단, 조사: true }
+  '맡기고 추천 1번만 누르기': { 추천: true }, '맡기고 추천 5명 중 숫자 최고': { 추천: true, 중: true }, '직접 분석하고 조사하기': { 값: 판단, 조사: true }
 };
 
 if(일 === '리그'){   // 모든 구단이 AI. 해마다 60명이 들어와 은퇴할 때까지
@@ -33,7 +33,7 @@ if(일 === '리그'){   // 모든 구단이 AI. 해마다 60명이 들어와 은
   for(let i = 0; i < 판; i++){ const g = E.새게임(5e5 + i * 104729);
     for(let y = 0; y < 해수; y++){
       if(M.추천) E.조사맡기기(g); if(M.조사){ const 살 = (l, n) => l.forEach(p => { while(p.조사 < n && E.조사하기(g, p.id)); }), 줄 = l => { const m = new Map(l.map(p => [p, M.값(p)])); return l.sort((a, b) => m.get(b) - m.get(a)); }, l = 줄([...g.선수]).slice(0, 18); 살(l, 1); 살(줄(l).slice(0, 9), 2); 살(줄(l), 3); }
-      E.내차례까지(g); while(g.지명.length < E.총지명()){ const 점 = p => M.값(p) + (M.자리 === false ? 0 : 자리값[E.자리상태(g, 0, E.묶음(p))]); const p = M.추천 ? E.추천(g)[0] : E.남은선수(g).map(p => [점(p), p]).reduce((a, b) => b[0] > a[0] ? b : a)[1]; if(!E.내지명(g, p.id)) throw Error('지명 오류'); }
+      E.내차례까지(g); while(g.지명.length < E.총지명()){ const 점 = p => M.값(p) + (M.자리 === false ? 0 : 자리값[E.자리상태(g, 0, E.묶음(p))]); const p = M.중 ? E.추천(g).reduce((a, b) => E.지금추정(b).fv + 자리값[E.자리상태(g, 0, E.묶음(b))] > E.지금추정(a).fv + 자리값[E.자리상태(g, 0, E.묶음(a))] ? b : a) : M.추천 ? E.추천(g)[0] : E.남은선수(g).map(p => [점(p), p]).reduce((a, b) => b[0] > a[0] ? b : a)[1]; if(!E.내지명(g, p.id)) throw Error('지명 오류'); }
       E.한시즌(g); o.해++; const r = g.올해.순위.indexOf(0) + 1; if(y >= 12){ o.순.push(r); o.신.push(g.신뢰); if(r === 1) o.우++; } if(y < 해수 - 1) E.다음해(g); }
     if(g.명부.filter(E.내사람).length !== 해수 * 6) throw Error('내 선수가 사라졌다');
     for(const n in g.기수) if(g.기수[n].등급){ o.등[g.기수[n].등급] = (o.등[g.기수[n].등급] || 0) + 1; o.차.push(g.기수[n].차); }

@@ -107,6 +107,12 @@ const 설정 = {
     감독되기전코치: 3, 감독경질확률: 0.45, 지도자은퇴나이: 64
   },
 
+  // 추천 선수와 '조사 맡기기'를 담당하는 신입 스카우트의 눈
+  추천: {
+    겉성적비중: 0.6,       // ★ 0이면 추정치대로 정확하게, 1이면 겉으로 보이는 성적만 보고 추천
+    흔들림: 7              // ★ 크면 추천이 더 자주 빗나감
+  },
+
   // 구단 성적: 뽑힌 선수들의 실력 합계가 승수를 만듭니다
   구단성적: {
     역할전력: [0, 1, 3, 6], 승수폭: 11,   // 드래프트로 만든 전력이 순위를 좌우하는 정도
@@ -347,7 +353,7 @@ function 선수만들기(id, 이름, 스카우트들, 옛날){
   const ai = 설정.AI구단; p.평판 = ai.현재능력비중 * h.현재능력 + ai.잠재력비중 * h.잠재력 + gauss(0, ai.모두의착각);
   능력만들기(p);
   if(옛날){ p.나이 = Math.round(uni(17.7, 19.6) * 10) / 10; const 키 = Math.round(gauss(투수 ? 184 : 180, 5)); p.기록 = { 키, 몸무게: Math.round((키 - 100) * 0.95 + gauss(0, 6)), 구속: 투수 ? 139 + gauss(0, 4) : undefined }; return p; }
-  추정만들기(p); 기록만들기(p);
+  추정만들기(p); 기록만들기(p); p.눈 = Math.round(gauss(0, 설정.추천.흔들림) * 10) / 10;
   const 쓴말 = new Set(); p.의견 = shuffle([0, 1, 2, 3]).map(n => 의견쓰기(p, n, 스카우트들[n], 쓴말));   // 처음에는 둘, 조사할 때마다 더 보인다
   p.성격메모 = { 멘탈: 메모고르기('멘탈', h.멘탈), 내구성: 메모고르기('내구성', h.내구성), 성장속도: 메모고르기('성장속도', h.성장속도) };
   return p;
@@ -607,8 +613,8 @@ const 놓친스타 = (g, 해) => g.명부.filter(q => q.지해 === 해 && q.팀0
 const 신뢰말 = v => v >= 80 ? '전설' : v >= 65 ? '굳은 신임' : v >= 45 ? '무난' : v >= 30 ? '눈치가 보임' : '자리가 위태로움';
 const 정답공개 = (g, q) => q.상태 !== '현역' || q.년 >= 10;   // 진짜 능력은 10년이 지나거나 유니폼을 벗은 뒤에만 보여준다
 
-// 조사를 맡기면 추정치가 좋은 선수부터 나눠 쓴다
-const 추천값 = (g, p) => 지금추정(p).fv + ({ 급함: 3.5, 빈자리: 0, 넘침: -8 })[자리상태(g, 0, 묶음(p))];
+// 신입 스카우트는 겉 성적에 끌리고 가끔 엉뚱한 선수에게 꽂힌다. 조사를 맡겨도 그 눈으로 고른다
+const 추천값 = (g, p) => 지금추정(p).fv * (1 - 설정.추천.겉성적비중) + (43 + ((성적점수(p) ?? 40) - 50) * 0.5) * 설정.추천.겉성적비중 + (p.눈 || 0) + ({ 급함: 3.5, 빈자리: 0, 넘침: -8 })[자리상태(g, 0, 묶음(p))];
 function 조사맡기기(g){
   const 줄 = () => 남은선수(g).sort((a, b) => 추천값(g, b) + (b.별 ? 20 : 0) - 추천값(g, a) - (a.별 ? 20 : 0));
   for(const [몇, 까지] of [[18, 1], [8, 2], [8, 3], [60, 1], [60, 2]]) for(const p of 줄().slice(0, 몇)) if(p.조사 < 까지) 조사하기(g, p.id);
@@ -1085,7 +1091,7 @@ function 추천카드(p){
 }
 function 드래프트화면(){
   const 내 = G.순서.indexOf(0) + 1;
-  if(G.단계 === '조사') return `${상단(`${G.해}년 차 드래프트`)}<main class="wrap"><h2>${G.해}년 차 드래프트</h2><p class="txt" style="margin:8px 0 14px">작년 ${작년순위(G, 0)}위라서 매 라운드 ${내}번째로 뽑습니다. 시작하면 더는 조사할 수 없습니다.${G.포인트 ? ` 조사 포인트가 <b class="num">${G.포인트}점</b> 남았습니다. 맡기면 추정치가 좋은 선수부터 나눠 조사합니다.` : ''}</p><div class="box"><table><thead><tr><th class="l">순서</th><th class="l">구단</th></tr></thead><tbody>${G.순서.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]} <span class="lab">작년 ${10 - i}위</span></td></tr>`).join('')}</tbody></table></div></main><div class="foot">${G.포인트 ? '<button data-a="드래프트">그냥 시작</button><button class="main" data-a="맡기고시작">조사 맡기고 시작</button>' : '<button class="main" data-a="드래프트">드래프트 시작</button>'}</div>`;
+  if(G.단계 === '조사') return `${상단(`${G.해}년 차 드래프트`)}<main class="wrap"><h2>${G.해}년 차 드래프트</h2><p class="txt" style="margin:8px 0 14px">작년 ${작년순위(G, 0)}위라서 매 라운드 ${내}번째로 뽑습니다. 시작하면 더는 조사할 수 없습니다.${G.포인트 ? ` 조사 포인트가 <b class="num">${G.포인트}점</b> 남았습니다. 맡기면 신입 스카우트가 알아서 쓰는데, 겉 성적에 잘 속습니다.` : ''}</p><div class="box"><table><thead><tr><th class="l">순서</th><th class="l">구단</th></tr></thead><tbody>${G.순서.map((t, i) => `<tr class="${t === 0 ? 'on' : ''}"><td class="l">${i + 1}</td><td class="l k">${구단들[t]} <span class="lab">작년 ${10 - i}위</span></td></tr>`).join('')}</tbody></table></div></main><div class="foot">${G.포인트 ? '<button data-a="드래프트">그냥 시작</button><button class="main" data-a="맡기고시작">조사 맡기고 시작</button>' : '<button class="main" data-a="드래프트">드래프트 시작</button>'}</div>`;
   const 끝 = G.지명.length >= 총지명();
   const 판 = () => `<div class="box" data-scroll="지명판"><table class="line"><thead><tr><th>라운드</th>${G.순서.map(t => `<th class="${t === 0 ? 'cur' : ''}" style="padding:0 8px">${구단들[t].split(' ')[0]}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: 설정.기본.라운드수 }, (_, r) => `<tr><td>${r + 1}</td>${G.순서.map((t, i) => { const id = G.지명[r * 10 + i], p = id === undefined ? null : G.선수[id]; return `<td class="${t === 0 ? 'cur' : ''}" style="padding:0 8px;white-space:nowrap">${p ? `${p.별 && t !== 0 ? '★' : ''}${p.이름} <span class="lab">${p.투수 ? '투' : 자리짧게(p)}</span>` : r * 10 + i === G.지명.length ? '<span class="warn">지금</span>' : '<span class="na">–</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
   const 접은판 = () => `<details><summary>전체 지명판</summary>${판()}</details>`;
@@ -1094,7 +1100,7 @@ function 드래프트화면(){
   const 방금 = []; for(let i = G.지명.length - 1; i >= 0 && 방금.length < 10; i--){ const p = G.선수[G.지명[i]]; 방금.unshift(p); if(p.팀 === 0) break; }
   const c = 후보 !== null && G.선수[후보].팀 === null ? G.선수[후보] : null, 넓게 = 전체명단 || 상세;
   return `${상단('드래프트')}<main class="wrap board"><div class="head" style="margin-bottom:8px"><h2>${라운드(G)}라운드, 우리 차례</h2><span class="lab">${묶음들.map(k => { const s = 자리상태(G, 0, k); return s === '급함' ? `<span class="warn">${k} 급함</span>` : `${k} ${s === '넘침' ? '충분' : '필요'}`; }).join(' · ')}</span></div>
-  ${넓게 ? '' : `<div class="picks">${[...new Set([...추천(G), ...남은선수(G).filter(p => p.별), ...(c ? [c] : [])])].map(추천카드).join('')}</div><button style="width:100%;margin-top:8px" data-a="명단열기">전체 명단에서 직접 고르기 (${남은선수(G).length}명)</button>`}
+  ${넓게 ? '' : `<p class="lab" style="margin-bottom:6px">신입 스카우트의 추천입니다. 겉 성적에 잘 속으니 그대로 믿지 마세요.</p><div class="picks">${[...new Set([...추천(G), ...남은선수(G).filter(p => p.별), ...(c ? [c] : [])])].map(추천카드).join('')}</div><button style="width:100%;margin-top:8px" data-a="명단열기">전체 명단에서 직접 고르기 (${남은선수(G).length}명)</button>`}
   ${넓게 ? `${상세 ? '' : '<button style="width:100%;margin-bottom:8px" data-a="명단열기">추천 선수만 보기</button>'}${필터줄()}${선수표(명단(), true)}<p class="lab" style="margin-top:6px">남을 확률은 다른 구단의 관심도로 어림한 값입니다. ${폰() ? '얼굴이나 이름을 누르면 리포트가 열립니다.' : '줄을 누르면 지명 후보가 됩니다.'}</p>` : ''}
   ${방금.length ? `<h3 style="margin-top:16px">방금 지명된 선수</h3>${띠줄(방금)}` : ''}${G.지명.length ? 접은판() : ''}</main>
   <div class="foot">${c ? `${얼굴(c, { 크기: 48 })}<div class="who"><b>${c.이름}</b> <span class="lab">${자리짧게(c)}${자리상태(G, 0, 묶음(c)) === '넘침' ? ` · <span class="warn">충분한 자리, 점수 ${설정.빈자리.넘친선수배수}배</span>` : ''}</span><br><button class="link lab" data-a="리포트" data-v="${c.id}">리포트 보기</button></div><button class="main" data-a="지명" data-v="${c.id}">지명하기</button>` : '<button disabled>선수를 누르면 지명할 수 있습니다</button>'}</div>`;
