@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>거짓말은 한 번뿐</title>
+<script>
+/* ============================ 거짓말은 한 번뿐 ============================
+   숫자를 바꾸고 싶으면 아래 '설정'만 고치면 됩니다. */
+const 설정 = {
+  난이도: {
+    쉬움:   { 사람: 5, 방: 4, 시간: 10, 동기: 3, 닮은: 1, 남길: 2, 딴거짓말: false, 최소풀이: 2 },
+    보통:   { 사람: 6, 방: 5, 시간: 11, 동기: 5, 닮은: 3, 남길: 3, 딴거짓말: false, 최소풀이: 3 },
+    어려움: { 사람: 7, 방: 6, 시간: 14, 동기: 6, 닮은: 4, 남길: 4, 딴거짓말: true,  최소풀이: 5 }
+  },
+  // 사람 = 용의자 수, 시간 = 쓸 수 있는 수사 시간, 동기 = 동기가 있는 사람 수,
+  // 닮은 = 범인과 흔적이 똑같은 무고한 사람 수, 남길 = 흔적과 소문을 다 모아도 남아야 하는 용의자 수,
+  // 딴거짓말 = 범인이 아닌데도 비밀 때문에 한 번 거짓말하는 사람이 있는지, 최소풀이 = 이보다 짧게 풀리는 쉬운 사건은 버림
+  비용: { 알리바이: 1, 소문: 1, 방: 1, 감식: 2, 조수: 2 },
+  점수: { 범인: 60, 시각: 10, 모순: 20, 남은시간최대: 10 },
+  등급: [['S', 95], ['A', 88], ['B', 75], ['C', 60], ['F', 0]]
+};
+const 시각들 = ['8시', '9시', '10시', '11시'];
+
+/* ---------- 난수: 같은 사건 번호면 언제나 같은 사건 ---------- */
+let 씨 = 1;
+const rnd = () => { 씨 = (씨 + 0x6D2B79F5) | 0; let t = Math.imul(씨 ^ (씨 >>> 15), 1 | 씨); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const 수 = n => Math.floor(rnd() * n), 고르기 = l => l[수(l.length)], 확률 = p => rnd() < p;
+const 섞기 = l => { l = [...l]; for(let i = l.length - 1; i > 0; i--){ const j = 수(i + 1); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+const 조사 = (w, 짝) => { const [a, b] = 짝.split('/'), c = w.charCodeAt(w.length - 1), 끝 = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0; return w + (짝 === '으로/로' && 끝 === 8 ? b : 끝 ? a : b); };
+
+/* ---------- 이야기 재료 (모두 지어낸 것) ---------- */
+const 무대들 = [
+  { 이름: '눈에 갇힌 산장', 글: '폭설로 길이 끊긴 산장입니다. 밖에서 들어온 발자국은 없습니다.', 방: ['서재','주방','온실','거실','창고','당구실','지하실','다락방'], 직업: ['요리사','등산 안내인','소설가','의사','관리인','피아니스트','사진작가','사업가','대학생'] },
+  { 이름: '밤바다의 여객선', 글: '항구까지 여섯 시간이 남은 배 위입니다. 내린 사람은 아무도 없습니다.', 방: ['식당','갑판','기관실','선장실','매점','휴게실','화물칸','조타실'], 직업: ['항해사','가수','무역상','요리사','간호사','기관사','마술사','기자','선원'] },
+  { 이름: '문 닫은 박물관', 글: '폐관 뒤 문이 모두 잠긴 박물관입니다. 남아 있던 사람은 이들뿐입니다.', 방: ['도자기실','조각실','수장고','경비실','복원실','회화실','사무실','전망대'], 직업: ['학예사','경비원','복원가','수집가','조각가','청소부','교수','후원자','해설사'] },
+  { 이름: '마지막 공연날 극장', 글: '공연이 끝나고 관객이 모두 나간 극장입니다. 뒷문은 고장 나 열리지 않습니다.', 방: ['분장실','무대','의상실','조명실','매표소','연습실','소품실','지휘대'], 직업: ['배우','연출가','조명 기사','의상 담당','작곡가','무용수','극장주','평론가','소품 담당'] },
+  { 이름: '비 내리는 온천 여관', 글: '산사태로 다리가 끊긴 여관입니다. 오늘 묵은 손님과 직원이 전부입니다.', 방: ['찻방','노천탕','객실','연회장','부엌','정원','세탁실','안내실'], 직업: ['여관 주인','요리사','화가','은행원','안마사','퇴직 형사','여행 작가','정원사','약사'] },
+  { 이름: '달리는 야간열차', 글: '종착역까지 한 번도 서지 않는 열차입니다. 뛰어내린 흔적은 없습니다.', 방: ['식당칸','침대칸','화물칸','전망칸','승무원실','우편칸','기관실','특실'], 직업: ['차장','통역사','보석상','군의관','변호사','발명가','성악가','우편 배달원','외교관'] }
+];
+const 사건들 = [
+  { 종류: '살인', 제목: ['시인','은행장','영화감독','골동품상','건축가','탐험가'], 발견: (v, r) => `자정에 ${조사(v, '이/가')} ${r}에서 숨진 채 발견됐습니다.`, 창: '숨진 시각', 봤다: v => `${조사(v, '이/가')} 살아 있는 것을 봤습니다`, 한일: '살해' },
+  { 종류: '도난', 제목: ['푸른 목걸이','황금 나침반','왕의 도장','희귀 우표','은 촛대','오래된 지도'], 발견: (v, r) => `자정에 ${r}에 있던 ‘${v}’ 자리가 텅 빈 채 발견됐습니다.`, 창: '사라진 시각', 봤다: v => `‘${v}’ 자리에 그대로 있는 것을 봤습니다`, 한일: '훔친' }
+];
+const 성 = '강고권김나남노도류마문박반방배백변서석선설성손송신심안양엄여연오왕우원유윤은이임장전정조주지진차채천최추탁하한허현홍황'.split('');
+const 이름끝 = '도진 세라 민재 유나 태석 가온 정묵 소희 기철 은조 상하 미루 준경 다해 영무 나경 필호 혜수 건오 지완 창서 보라 동하 수련 재겸 연우 문식 서린 강토 하나 병도 윤채'.split(' ');
+const 특징표 = {
+  손:   { 값: ['오른손잡이','왼손잡이'], 비: [0.55, 0.45], 단서: { 살인: v => `상처의 방향을 보면 범인은 ${v}입니다.`, 도난: v => `자물쇠를 비튼 방향을 보면 범인은 ${v}입니다.` } },
+  신발: { 값: ['구두','운동화','장화'], 비: [0.4, 0.35, 0.25], 단서: { 살인: v => `바닥에 ${v} 자국이 남아 있습니다.`, 도난: v => `창틀에 ${v} 자국이 찍혀 있습니다.` } },
+  머리: { 값: ['검은 머리','갈색 머리','흰머리'], 비: [0.45, 0.35, 0.2], 단서: { 살인: v => `피해자가 ${v} 한 올을 쥐고 있었습니다.`, 도난: v => `진열대 틈에 ${v} 한 올이 끼어 있습니다.` } },
+  냄새: { 값: ['담배 냄새','향수 냄새','커피 냄새'], 비: [0.35, 0.35, 0.3], 단서: { 살인: v => `방 안에 ${조사(v, '이/가')} 짙게 배어 있습니다.`, 도난: v => `떨어진 장갑에서 ${조사(v, '이/가')} 납니다.` } }
+};
+const 특징이름 = Object.keys(특징표);
+const 동기글 = { 살인: ['피해자에게 큰돈을 빌리고 갚지 못했다','오래전 일로 피해자에게 협박당하고 있었다','피해자에게 공을 빼앗겼다며 분해했다','유산 문제로 피해자와 크게 다퉜다','약속을 어긴 피해자를 원망하고 있었다','피해자 때문에 일자리를 잃었다'], 도난: ['빚 독촉에 시달리고 있었다','그 물건이 원래 자기 집안 것이라고 했다','비싸게 사겠다는 사람을 찾고 있었다','예전에도 물건에 손댄 적이 있었다','보험금 이야기를 자주 꺼냈다','그 물건 앞을 하루에도 몇 번씩 서성였다'] };
+const 무동기글 = { 살인: ['피해자를 오늘 처음 만났다','피해자와 사이가 아주 좋았다','피해자와 얽힌 일이 하나도 없다','피해자가 살아 있어야 이득을 본다'], 도난: ['그 물건에 관심이 전혀 없었다','돈에 아쉬울 것이 하나도 없다','그 물건이 있는 줄도 몰랐다','훔쳐도 얻을 것이 하나도 없다'] };
+const 비밀글 = ['몰래 도박 빚 전화를 하고 있었다','헤어진 연인에게 편지를 쓰고 있었다','남의 간식을 훔쳐 먹고 있었다','병을 숨기려고 약을 먹고 있었다','깜짝 생일 파티를 준비하고 있었다','다른 회사와 몰래 면접을 보고 있었다'];
+const 흔적글 = ['찻잔에 남은 온기와 자국','의자를 끌어다 쓴 자리','먼지 위의 앉은 자국','방명록에 적힌 표시','벽난로 앞에 놓인 방석'];
+
+/* ---------- 사건 만들기 ----------
+   규칙 1. 범인은 한 명이고, 범행 시각에 현장에 혼자 있었다.
+   규칙 2. 범인은 범행 시각의 알리바이만 거짓말한다. 나머지는 모두 사실이다.
+   규칙 3. 무고한 사람은 사실만 말한다. (어려움: 딱 한 명이 비밀 때문에 한 번 거짓말한다)
+   규칙 4. 범인에게는 동기가 있고, 현장의 흔적은 범인의 것이다. */
+function 짜기(난){
+  const N = 설정.난이도[난], 무대 = 고르기(무대들), 방 = 섞기(무대.방).slice(0, N.방), 사 = 고르기(사건들), 현장 = 0, 때 = 1 + 수(3), 범인 = 수(N.사람), n = N.사람;
+  const 성들 = 섞기(성), 끝 = 섞기(이름끝), 직 = 섞기(무대.직업), 뽑 = k => { let x = rnd(); const t = 특징표[k]; return t.값.find((_, i) => (x -= t.비[i]) < 0) || t.값[0]; };
+  const 사람 = Array.from({ length: n }, (_, i) => ({ 이름: 성들[i] + 끝[i], 직업: 직[i], 말투: 수(3), 얼굴: 수(1e9), 특: Object.fromEntries(특징이름.map(k => [k, 뽑(k)])) }));
+  const 자리 = 시각들.map((_, t) => 사람.map((_, p) => t === 때 && p === 범인 ? 현장 : t < 때 && 확률(0.13) ? 현장 : 1 + 수(N.방 - 1)));
+  const 진술 = 사람.map((_, p) => 시각들.map((_, t) => ({ 방: 자리[t][p], 본: 사람.map((_, q) => q).filter(q => q !== p && 자리[t][q] === 자리[t][p]) })));
+  // 범인의 거짓말
+  { const 방2 = 1 + 수(N.방 - 1), 거기 = 사람.map((_, q) => q).filter(q => q !== 범인 && 자리[때][q] === 방2); 진술[범인][때] = { 방: 방2, 본: 거기.length && 확률(0.35) ? [고르기(거기)] : [] }; }
+  let 딴 = null;
+  if(N.딴거짓말){ const p = 고르기(사람.map((_, q) => q).filter(q => q !== 범인)), t = 수(4), 참 = 자리[t][p], 후 = 방.map((_, r) => r).filter(r => r && r !== 참); 딴 = { p, t, 비밀: 고르기(비밀글) }; 진술[p][t] = { 방: 고르기(후), 본: [] }; }
+  const 단서특징 = 섞기(특징이름).slice(0, 2); 섞기(사람.map((_, q) => q).filter(q => q !== 범인)).slice(0, N.닮은).forEach(q => 단서특징.forEach(k => 사람[q].특[k] = 사람[범인].특[k]));
+  const 창 = 때 === 3 || (때 > 0 && 확률(0.5)) ? [때 - 1, 때] : [때, 때 + 1];
+  const 동기 = 사람.map(() => false); 동기[범인] = true; 섞기(사람.map((_, q) => q).filter(q => q !== 범인)).slice(0, N.동기 - 1).forEach(q => 동기[q] = true);
+  const 글감 = 섞기(동기글[사.종류]), 동기말 = 동기.map((m, i) => m ? 글감[i % 글감.length] : 고르기(무동기글[사.종류]));
+  // 소문: 각자 다른 한 사람에 대해 안다
+  const 돌 = 섞기(사람.map((_, i) => i)), 소문 = 사람.map(() => 0); 돌.forEach((p, i) => 소문[p] = 돌[(i + 1) % n]);
+  // 방의 흔적: 한 시각에 몇 명이 있었는지 알려준다
+  const 기록 = 방.map((_, r) => { if(!r) return null; const t = 확률(0.5) ? 때 : 수(4); return { 방: r, 때: t, 수: 자리[t].filter(x => x === r).length, 글: 고르기(흔적글) }; });
+  const 무엇 = 고르기(사.제목), 피 = 사.종류 === '살인' ? `${무엇} ${성들[n]}${끝[n]}` : 무엇;
+  return { 난, 무대: 무대.이름, 무대글: 무대.글, 종류: 사.종류, 피, 방, 현장, 때, 범인, 사람, 자리, 진술, 딴, 단서특징, 창, 동기, 동기말, 소문, 기록 };
+}
+
+/* ---------- 논리 검사기 ----------
+   모은 단서(본 것)만으로 아직 범인일 수 있는 [사람, 시각]을 모두 찾는다 */
+const 모두본 = c => ({ 알: c.사람.map(() => true), 소: c.사람.map(() => true), 방: c.방.map(() => true), 감: true });
+const 처음본 = c => ({ 알: c.사람.map(() => false), 소: c.사람.map(() => false), 방: c.방.map(() => false), 감: false });
+function 가능한답(c, 본){
+  const n = c.사람.length, 답 = [], 딴있음 = 설정.난이도[c.난].딴거짓말, 동기안 = c.사람.map(() => null), 특 = [c.단서특징[0], ...(본.방[c.현장] ? [c.단서특징[1]] : [])];
+  본.소.forEach((b, p) => { if(b) 동기안[c.소문[p]] = c.동기[c.소문[p]]; });
+  // 한 시각의 사람들 위치가 앞뒤가 맞는지. 거: 거짓말한 사람 → 실제 위치
+  const 맞나 = (k, 범, t, 거) => {
+    const 곳 = Array(n).fill(-1), 참 = [];
+    for(let p = 0; p < n; p++) if(거.has(p)) 곳[p] = 거.get(p); else if(본.알[p]){ 곳[p] = c.진술[p][k].방; 참.push(p); }
+    for(const p of 참) for(const q of c.진술[p][k].본){ if(곳[q] === -1) 곳[q] = c.진술[p][k].방; else if(곳[q] !== c.진술[p][k].방) return false; }
+    for(const p of 참) for(let q = 0; q < n; q++) if(q !== p && 곳[q] === c.진술[p][k].방 && !c.진술[p][k].본.includes(q)) return false;
+    if(k >= t) for(let p = 0; p < n; p++) if(곳[p] === c.현장 && !(k === t && p === 범)) return false;
+    for(let r = 0; r < c.방.length; r++){ const g = c.기록[r]; if(!본.방[r] || !g || g.때 !== k) continue; let 있 = 0, 모 = 0; for(const x of 곳) x === r ? 있++ : x === -1 && 모++; if(있 > g.수 || 있 + 모 < g.수) return false; }
+    return true;
+  };
+  for(let 범 = 0; 범 < n; 범++){
+    if(동기안[범] === false || 특.some(k => c.사람[범].특[k] !== c.사람[c.범인].특[k])) continue;
+    for(const t of 본.감 ? [c.때] : c.창){
+      if(본.알[범] && c.진술[범][t].방 === c.현장) continue;
+      const 기 = k => k === t ? new Map([[범, c.현장]]) : new Map(), 맞 = 시각들.map((_, k) => 맞나(k, 범, t, 기(k)));
+      const 틀 = 맞.filter(x => !x).length; let 됨 = 틀 === 0 && (!딴있음 || 본.알.some((b, p) => !b && p !== 범));
+      if(!됨 && 딴있음 && 틀 <= 1) 찾: for(let k = 0; k < 4; k++){ if(틀 && 맞[k]) continue;
+        for(let d = 0; d < n; d++){ if(d === 범 || !본.알[d]) continue; for(let r = 0; r < c.방.length; r++){ if(r === c.진술[d][k].방) continue; const m = 기(k); m.set(d, r); if(맞나(k, 범, t, m)){ 됨 = true; break 찾; } } } }
+      if(됨) 답.push([범, t]);
+    }
+  }
+  return 답;
+}
+const 범인후보 = (c, 본) => [...new Set(가능한답(c, 본).map(x => x[0]))];
+const 할일들 = c => [...c.사람.map((_, i) => ['알', i, 설정.비용.알리바이]), ...c.사람.map((_, i) => ['소', i, 설정.비용.소문]), ...c.방.map((_, i) => ['방', i, 설정.비용.방]), ['감', 0, 설정.비용.감식]];
+const 하기 = (본, [k, i], v = true) => { if(k === '감') 본.감 = v; else 본[k][i] = v; };
+// 가장 적은 시간으로 범인을 밝히는 길을 어림한다 (여러 번 줄여 보고 가장 짧은 것)
+function 최단풀이(c, 번 = 10){
+  let 최 = 99, 길 = null;
+  for(let i = 0; i < 번; i++){ const 본 = 모두본(c); let 남 = 할일들(c), 값 = 남.reduce((s, a) => s + a[2], 0);
+    for(const a of 섞기(남)){ 하기(본, a, false); if(범인후보(c, 본).length === 1){ 값 -= a[2]; 남 = 남.filter(b => b !== a); } else 하기(본, a); }
+    if(값 < 최){ 최 = 값; 길 = 남; } }
+  return { 값: 최, 길 };
+}
+
+/* ---------- 결정적 모순 ---------- */
+// 단서 하나가 그 사람의 알리바이를 혼자서 깨뜨리는지
+function 깨나(c, 누, t, 단){
+  const 말 = c.진술[누][t]; if(단.때 !== t) return false;
+  if(단.k === '기록'){ const g = c.기록[단.i]; return g.방 === 말.방 && g.수 < 1 + 말.본.length; }
+  if(단.i === 누) return false; const 남 = c.진술[단.i][t];
+  return (남.방 === 말.방 && !남.본.includes(누)) || (말.본.includes(단.i) && 남.방 !== 말.방) || (남.방 !== 말.방 && 남.본.includes(누));
+}
+const 단서들 = (c, 본, t) => [...c.사람.map((_, i) => ({ k: '진술', i, 때: t })).filter(x => 본.알[x.i]), ...c.기록.map((g, i) => g && { k: '기록', i, 때: g.때 }).filter(x => x && x.때 === t && 본.방[x.i])];
+
+/* ---------- 쓸 만한 사건만 고른다 ---------- */
+function 새사건(번호, 난){
+  씨 = Math.imul(번호, 2654435761) ^ ({ 쉬움: 11, 보통: 22, 어려움: 33 })[난]; const N = 설정.난이도[난];
+  for(let i = 0; i < 6000; i++){ const c = 짜기(난), 다 = 모두본(c), 답 = 가능한답(c, 다);
+    if(답.length !== 1 || 답[0][0] !== c.범인 || 답[0][1] !== c.때) continue;
+    if(!단서들(c, 다, c.때).some(d => !(c.딴 && d.k === '진술' && d.i === c.딴.p && c.딴.t === c.때) && 깨나(c, c.범인, c.때, d))) continue;           // 거짓말을 깨는 단서가 반드시 있다
+    const 흔 = { ...처음본(c), 소: c.사람.map(() => true), 방: c.방.map((_, r) => r === c.현장), 감: true }; if(범인후보(c, 흔).length < N.남길) continue;  // 흔적과 소문을 다 모아도 부족하다
+    const 풀 = 최단풀이(c); if(풀.값 < N.최소풀이 || 풀.값 > N.시간 - 3) continue;
+    return { ...c, 번호, 최단: 풀.값, 시도: i + 1 };
+  }
+  throw Error('사건을 만들지 못했습니다');
+}
+
+/* ---------- 채점 ---------- */
+function 채점(c, 본, 남은, 지목){
+  const 맞 = 지목.범인 === c.범인, 시 = 맞 && 지목.때 === c.때, 모 = 시 && 지목.단서 && 깨나(c, c.범인, c.때, 지목.단서), P = 설정.점수;
+  const 여 = 설정.난이도[c.난].시간 - c.최단, 남점 = 맞 ? Math.round(P.남은시간최대 * Math.min(1, 남은 / Math.max(1, 여 - 1))) : 0;
+  const 점 = (맞 ? P.범인 : 0) + (시 ? P.시각 : 0) + (모 ? P.모순 : 0) + 남점;
+  return { 맞, 시, 모: !!모, 남점, 점, 등급: 설정.등급.find(x => 점 >= x[1])[0] };
+}
+// 왜 그 사람이 범인이 아닌지, 가장 쉬운 이유 하나
+function 결백까닭(c, p){
+  const 특 = c.단서특징.find(k => c.사람[p].특[k] !== c.사람[c.범인].특[k]); if(특) return `${조사(c.사람[p].특[특], '이라/라')} 현장의 흔적(${c.사람[c.범인].특[특]})과 다릅니다.`;
+  if(!c.동기[p]) return '동기가 없습니다.';
+  const 본이 = c.사람.findIndex((_, q) => q !== p && q !== c.범인 && c.자리[c.때][q] === c.자리[c.때][p] && !(c.딴 && c.딴.p === q && c.딴.t === c.때)); if(본이 >= 0) return `${시각들[c.때]}에 ${조사(c.사람[본이].이름, '이/가')} ${c.방[c.자리[c.때][p]]}에서 함께 있었습니다.`;
+  const g = c.기록[c.자리[c.때][p]]; if(g && g.때 === c.때) return `${시각들[c.때]}에 ${c.방[g.방]}의 흔적(${g.수}명)이 알리바이와 맞습니다.`;
+  return '이 사람이 범인이라면 다른 사람들의 진술이 서로 어긋나게 됩니다.';
+}
+</script>
+<style>
+:root{--paper:#E4E9DF;--sheet:#F6F8F1;--ink:#1E2A2A;--ink2:#4C5B58;--line:#A9B7AD;--red:#A8231B;--hi:#F4E36B;--dark:#22383A}
+*{box-sizing:border-box;margin:0}body{background:var(--paper);color:var(--ink);font:16px/1.55 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+#app{max-width:680px;margin:0 auto;min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3{line-height:1.3;text-wrap:balance}h2{font-size:20px;margin-bottom:8px}h3{font-size:17px;margin-bottom:6px}small{font-size:13px;font-weight:400;color:var(--ink2)}.small{font-size:14px;color:var(--ink2);margin:8px 0}.red,small.red{color:var(--red);font-style:normal}mark{background:linear-gradient(transparent 45%,var(--hi) 45% 92%,transparent 92%);color:inherit;padding:0 2px}
+button{font:inherit;color:inherit;background:var(--sheet);border:1px solid var(--ink2);border-radius:2px;min-height:44px;padding:8px 12px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}button.on{background:var(--hi);border-color:var(--ink);font-weight:700}button.main{background:var(--dark);color:#F6F8F1;border-color:var(--dark);font-weight:700}button.txt{border:0;background:none;text-decoration:underline;padding:8px 4px;text-underline-offset:3px}.wide{width:100%;min-height:52px;font-size:18px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;background:var(--dark);color:#F6F8F1;padding:6px 14px 6px 4px;min-height:54px}header h1{font-size:17px;flex:1}.back{background:none;border:0;font-size:28px;line-height:1;padding:4px 12px}.clock{text-align:right;display:flex;align-items:center;gap:8px}.clock small{color:#C9D2C6}.clock b{font-size:28px;line-height:1;color:var(--hi);font-variant-numeric:tabular-nums}
+main{padding:12px 14px}nav,footer{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;max-width:680px;margin:0 auto;background:var(--sheet);border-top:2px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;border:0;border-radius:0;min-height:56px;padding:4px;background:none}nav button.on{background:var(--hi)}footer{padding:10px 14px calc(10px + env(safe-area-inset-bottom));gap:8px}footer button{flex:1;min-height:50px}footer .main{flex:2}
+.home{padding-top:22px}.cover{border:2px solid var(--ink);outline:1px solid var(--ink);outline-offset:3px;background:var(--sheet);padding:20px 18px;margin:4px 4px 20px}.cover h1{font-size:44px;line-height:1.15;letter-spacing:-.03em;margin:4px 0 14px;font-weight:900}.no{color:var(--red);font-weight:700}.home h2{margin:22px 0 8px}
+.big{display:block;width:100%;text-align:left;background:var(--dark);color:#F6F8F1;border-color:var(--dark);padding:12px 14px;margin-bottom:10px}.big.line{background:var(--sheet);color:var(--ink);border-color:var(--ink)}.big b,.three b{display:block;font-size:18px}.big span,.three span{display:block;font-size:14px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.three button{padding:12px 6px}.sure,.big.sure{background:var(--hi);color:var(--ink)}.rank{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.rank span:first-child{font-weight:700}
+.sheet,.card{background:var(--sheet);border:1px solid var(--line);padding:14px;margin-bottom:12px}.sheet p+p,.card p+p{margin-top:6px}.lineup{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:12px 6px;margin-top:14px;text-align:center}figcaption{font-size:14px;line-height:1.3;margin-top:4px;font-weight:700}.face{border:1px solid var(--ink);display:block;flex:none}figure .face{margin:0 auto}
+.rule{margin:12px 0;border-left:4px solid var(--red);padding:2px 0 2px 12px}.rule summary{font-weight:700;min-height:36px;cursor:pointer;display:flex;align-items:center}.rule ol{padding-left:20px}.rule li{margin:4px 0}
+.who{display:grid;grid-template-columns:68px 1fr auto;gap:10px;align-items:start}.traits{display:flex;flex-wrap:wrap;gap:3px 8px;font-size:14px;color:var(--ink2)}.traits span{white-space:nowrap}.traits .hit{color:var(--ink);font-weight:700;background:var(--hi);padding:0 3px}.traits .miss{text-decoration:line-through}.mark{font-size:14px;padding:4px 8px;min-width:52px;border-color:var(--line)}.m1{background:var(--red);color:#fff;border-color:var(--red)}.m2{background:var(--ink2);color:#fff}.card.dim>.who .face,.pick .dim .face{opacity:.4}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}thead th{background:#D5DDD1;font-size:14px}.alibi{margin-top:10px}.alibi th{white-space:nowrap;width:52px}tr.win th,td.win,th.win,thead th.win{background:#FBF3B4}.rumor{margin-top:10px;padding-left:10px;border-left:3px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.card .row button{flex:1 1 140px}.row.times,.row.seg{margin:0 0 10px}.times button,.seg button{flex:1 1 0!important}.cost{display:inline-block;font-size:13px;color:var(--red);font-weight:700;margin-left:4px}.note{background:var(--hi);padding:10px 12px;margin-bottom:12px;font-weight:700}.room{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:8px;padding:10px 14px}.room h3{margin:0}
+.scroll{overflow-x:auto}.grid td,.grid th{padding:5px;font-size:14px;line-height:1.3}.grid small{display:block;font-size:12px}.grid tbody th{white-space:nowrap}.grid i{font-size:12px;display:block}.dim th,.dim td{color:#8A9691}.na{color:#7B8984}.places th:first-child{width:78px}.places .n{white-space:nowrap;font-weight:700;width:52px}.seen{color:var(--ink2)}.places p+p{margin-top:2px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}.pick button{padding:8px 2px;font-size:14px}.pick .face{margin:0 auto 4px}.claim{background:#FBF3B4;padding:8px 10px;margin-bottom:10px}.opts{display:grid;gap:6px}.opts button{text-align:left}
+.verdict{position:relative;text-align:center;padding-top:20px}.verdict .face{margin:0 auto 10px}.stamp{position:absolute;right:14px;top:14px;border:4px double var(--red);color:var(--red);border-radius:50%;width:92px;height:92px;display:grid;place-content:center;transform:rotate(-12deg);line-height:1.1}.stamp b{font-size:38px;font-weight:900}.stamp span{font-size:12px;font-weight:700}.stamp.bad{border-color:var(--ink2);color:var(--ink2)}.why{padding-left:18px}.why li{margin:4px 0}.sum th,.sum td{font-weight:700;border-top:2px solid var(--ink)}
+.log{list-style:none;padding:0}.log li{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.log small{display:block}.mini{border:2px solid var(--red);color:var(--red);border-radius:50%;width:34px;height:34px;display:grid;place-content:center;font-weight:900}.mini.bad{border-color:var(--ink2);color:var(--ink2)}.warn{color:var(--red);margin-top:10px}
+@media(max-width:350px){.cover h1{font-size:38px}.grid td,.grid th{font-size:13px;padding:4px 3px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ============================ 얼굴 그림: 머리색은 단서와 같다 ============================ */
+function 얼굴(p, 크 = 64){
+  let h = p.얼굴 | 0; const R = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, P = l => l[Math.floor(R() * l.length)];
+  const 살 = P(['#F2D0B0','#E8BC96','#D9A47C','#F0C8A4']), 털 = { '검은 머리': '#23211F', '갈색 머리': '#8A5630', 흰머리: '#C4C7C2' }[p.특.머리], 옷 = P(['#4B5D67','#7A4B3A','#3F5B46','#5A4A6B','#8A7B4F','#2F3E55']), 먹 = '#1E2A2A', w = 19 + R() * 6, 턱 = 74 + R() * 7, 눈 = 46 + R() * 3, 선 = `stroke="${먹}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
+  const 모양 = P(['짧은','단발','긴','올린','곱슬','가르마']), l = 50 - w, r = 50 + w;
+  const 뒤 = { 단발: `<path d="M${l - 5} 40Q50 2 ${r + 5} 40V72H${l - 5}Z" fill="${털}" ${선}/>`, 긴: `<path d="M${l - 6} 40Q50 0 ${r + 6} 40L${r + 9} 92H${l - 9}Z" fill="${털}" ${선}/>`, 올린: `<circle cx="50" cy="13" r="10" fill="${털}" ${선}/>`, 곱슬: [0,1,2,3,4,5].map(i => `<circle cx="${l + i * w * .4}" cy="${26 + Math.abs(i - 2.5) * 4}" r="10" fill="${털}" ${선}/>`).join('') }[모양] || '';
+  const 앞 = { 짧은: `M${l - 1} 42Q${l} 16 50 17T${r + 1} 42Q${r - 6} 30 50 31T${l - 1} 42Z`, 가르마: `M${l - 1} 44Q${l - 2} 14 50 16T${r + 1} 44Q${r - 4} 28 ${50 - w * .3} 24Q${l + 4} 32 ${l - 1} 44Z` }[모양] || `M${l - 1} 42Q${l} 18 50 18T${r + 1} 42Q${r - 3} 32 50 30T${l - 1} 42Z`;
+  const 눈꼴 = P(['점','점','실','큰']), 눈1 = x => 눈꼴 === '점' ? `<circle cx="${x}" cy="${눈}" r="2.4" fill="${먹}"/>` : 눈꼴 === '실' ? `<path d="M${x - 4} ${눈}h8" ${선}/>` : `<circle cx="${x}" cy="${눈}" r="4.4" fill="#fff" ${선}/><circle cx="${x + 1}" cy="${눈}" r="1.8" fill="${먹}"/>`, 간 = w * .45, 썹 = R() * 5 - 2.5;
+  const 입 = P(['M43 66h14','M43 65q7 5 14 0','M44 68q6 -5 12 0','M46 66h9']), 안경 = R() < .3 ? `<g fill="none" ${선}><circle cx="${50 - 간}" cy="${눈}" r="7.5"/><circle cx="${50 + 간}" cy="${눈}" r="7.5"/><path d="M${50 - 간 + 7.5} ${눈}h${간 * 2 - 15}"/></g>` : '', 수염 = !['긴','단발','올린'].includes(모양) && R() < .35 ? `<path d="M41 62q9 -6 18 0q-9 3 -18 0Z" fill="${털}" ${선}/>` : '';
+  return `<svg class="face" width="${크}" height="${크}" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#C9D2C6"/>${뒤}<path d="M12 101Q16 82 40 80H60Q84 82 88 101Z" fill="${옷}" ${선}/><path d="M42 72V82L50 90L58 82V72Z" fill="${살}" ${선}/><path d="M${l} 42Q${l} 18 50 18T${r} 42V54Q${r - 2} ${턱} 50 ${턱 + 3}T${l} 54Z" fill="${살}" ${선}/><path d="${앞}" fill="${털}" ${선}/>${눈1(50 - 간)}${눈1(50 + 간)}<path d="M${50 - 간 - 5} ${눈 - 8 + 썹}L${50 - 간 + 5} ${눈 - 8 - 썹}M${50 + 간 - 5} ${눈 - 8 - 썹}L${50 + 간 + 5} ${눈 - 8 + 썹}M50 ${눈 + 5}l${P([-3, 3])} 7h3" fill="none" ${선}/><path d="${입}" fill="none" ${선}/>${수염}${안경}</svg>`;
+}
+
+/* ============================ 저장 ============================ */
+const 열쇠 = 'one-lie-v1'; let 건 = null, 지난 = [], 저장됨 = true;
+try{ const x = JSON.parse(localStorage.getItem(열쇠)); if(x){ 건 = x.건 || null; 지난 = x.지난 || []; } }catch(e){ 저장됨 = false; }
+const 저장 = () => { try{ localStorage.setItem(열쇠, JSON.stringify({ 건, 지난: 지난.slice(-500) })); 저장됨 = true; }catch(e){ 저장됨 = false; } };
+
+/* ============================ 화면 ============================ */
+const $ = document.getElementById('app'); let 화면 = '처음', 탭 = '사람', 표 = '사람별', 볼때 = 0, 안내 = '';
+const C = () => 건.c, 이 = i => C().사람[i].이름, 짧은 = i => 이(i), 콤마 = l => l.map(이).join(', ');
+const 창안 = t => (건.본.감 ? [C().때] : C().창).includes(t);
+const 본글 = m => m.본.length ? `${콤마(m.본)}${m.본.length > 1 ? ' 모두' : ''} 같이` : '혼자';
+function 말하기(p, t){
+  const c = C(), m = c.진술[p][t], 방 = c.방[m.방], 투 = c.사람[p].말투, 산 = m.방 === c.현장 ? 사건들.find(s => s.종류 === c.종류).봤다(c.피) : '';
+  const 함 = m.본.length ? [`${조사(콤마(m.본), '과/와')} 함께 있었습니다.`, `옆에 ${조사(콤마(m.본), '이/가')} 있었소.`, `거기서 ${콤마(m.본)}도 봤어요.`][투] : ['다른 용의자는 없었습니다.', '나 혼자였소.', '저 혼자였어요. 정말이에요.'][투];
+  return `<b>${방}</b>에 ${['있었습니다.', '있었지.', '있었어요.'][투]} ${함}${산 ? ` 그때 ${산}.` : ''}`;
+}
+const 소문글 = p => { const c = C(), q = c.소문[p]; return `“${조사(이(q), '은/는')} ${c.동기말[q]}고 하더군요.”`; };
+const 기록글 = i => { const c = C(), g = c.기록[i]; return `${조사(g.글, '으로/로')} 보아 <b>${시각들[g.때]}</b>에 이 방에는 <b>${g.수 ? g.수 + '명이' : '아무도'}</b> ${g.수 ? '있었습니다' : '없었습니다'}.`; };
+const 단서글 = d => d.k === '진술' ? `${이(d.i)}: ${시각들[d.때]}에 ${C().방[C().진술[d.i][d.때].방]}, ${본글(C().진술[d.i][d.때])}` : `${C().방[d.i]}의 흔적: ${시각들[d.때]}에 ${C().기록[d.i].수}명`;
+const 흔적줄 = () => { const c = C(), 값 = k => c.사람[c.범인].특[k], 글 = k => 특징표[k].단서[c.종류](값(k)); return [글(c.단서특징[0]), 건.본.방[c.현장] ? 글(c.단서특징[1]) : null]; };
+const 동기앎 = q => { const p = C().소문.indexOf(q); return 건.본.소[p] ? C().동기[q] : null; };
+const 값표 = n => `<span class="cost">${n}시간</span>`, 못 = n => 건.남은 < n ? 'disabled' : '';
+const 머리 = (t, 옆 = '') => `<header><button class="back" data-a="처음" aria-label="처음으로">‹</button><h1>${t}</h1>${옆}</header>`;
+const 번호글 = n => `제 ${n}호`;
+const 오늘번호 = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const 계급들 = [[0, '수습 형사'], [200, '형사'], [600, '베테랑 형사'], [1500, '수사반장'], [3000, '명탐정'], [6000, '전설의 명탐정']];
+const 모은점 = () => 지난.reduce((s, x) => s + (x.맞 ? x.점 * ({ 쉬움: .5, 보통: 1, 어려움: 1.6 })[x.난] : 0), 0), 계급 = () => 계급들.filter(x => 모은점() >= x[0]).pop()[1];
+const 사건명 = c => `${c.무대}, ${c.피 + (c.종류 === '살인' ? ' 피살 사건' : ' 도난 사건')}`;
+
+const 화면들 = {
+  처음(){
+    const 푼 = 지난.filter(x => x.맞).length, 오 = 오늘번호(), 했 = 지난.find(x => x.번호 === 오 && x.난 === '보통');
+    return `<main class="home"><div class="cover"><p class="no">수사 기록부</p><h1>거짓말은<br><mark>한 번뿐</mark></h1><p>모두의 말을 맞춰 보면 딱 한 군데가 어긋납니다. 그 거짓말을 한 사람이 범인입니다.</p></div>
+    ${건 && !건.결과 ? `<button class="big" data-a="이어"><b>수사 이어서 하기</b><span>${사건명(건.c)} · 남은 시간 ${건.남은}</span></button>` : ''}
+    <button class="big line" data-a="새" data-v="오늘"><b>오늘의 사건</b><span>${했 ? `이미 수사했습니다. 결과 ${했.등급}` : '오늘은 누구나 같은 사건을 받습니다. 친구와 등급을 겨뤄 보세요'}</span></button>
+    <h2>새 사건 맡기</h2><div class="three">${Object.entries(설정.난이도).map(([k, n]) => `<button data-a="새" data-v="${k}"><b>${k}</b><span>용의자 ${n.사람}명</span><span>${n.딴거짓말 ? '거짓말쟁이 2명' : '거짓말쟁이 1명'}</span></button>`).join('')}</div>
+    <div class="rank"><span>${계급()}</span><span>해결 ${푼}건 / 맡은 사건 ${지난.length}건</span><button class="txt" data-a="기록">수사 기록 보기</button></div>
+    ${저장됨 ? '' : '<p class="warn">이 브라우저에서는 기록을 저장할 수 없습니다. 창을 닫으면 사라집니다.</p>'}</main>`;
+  },
+  개요(){
+    const c = C(), 사 = 사건들.find(s => s.종류 === c.종류), N = 설정.난이도[c.난];
+    return `${머리(번호글(c.번호))}<main><div class="sheet"><h2>${사건명(c)}</h2><p>${c.무대글} ${사.발견(c.피, `<b>${c.방[c.현장]}</b>`)}</p><p>${사.창}은 <b>${시각들[c.창[0]]} 아니면 ${시각들[c.창[1]]}</b>입니다. 남아 있던 사람은 ${N.사람}명입니다.</p><div class="lineup">${c.사람.map(p => `<figure>${얼굴(p, 58)}<figcaption>${p.이름}<br><small>${p.직업}</small></figcaption></figure>`).join('')}</div></div>
+    ${규칙(N)}</main><footer><button class="main" data-a="수사">수사 시작</button></footer>`;
+  },
+  수사(){
+    const c = C(), 몸 = { 사람: 사람탭, 현장: 현장탭, 수첩: 수첩탭, 지목: 지목탭 }[탭]();
+    return `${머리(번호글(c.번호), `<div class="clock"><small>남은 시간</small><b>${건.남은}</b></div>`)}<main>${안내 ? `<p class="note" role="status">${안내}</p>` : ''}${몸}</main><nav>${['사람','현장','수첩','지목'].map(t => `<button data-a="탭" data-v="${t}" class="${탭 === t ? 'on' : ''}" aria-pressed="${탭 === t}">${t === '지목' ? '범인 지목' : t}</button>`).join('')}</nav>`;
+  },
+  결과: 결과화면,
+  기록(){
+    return `${머리('수사 기록')}<main><div class="sheet"><h2>${계급()}</h2><p>맡은 사건 ${지난.length}건 가운데 ${지난.filter(x => x.맞).length}건을 해결했습니다.</p>${(() => { const n = 계급들.find(x => x[0] > 모은점()); return n ? `<p class="small">‘${n[1]}’까지 ${Math.ceil(n[0] - 모은점())}점 남았습니다. 어려운 사건일수록 점수가 큽니다.</p>` : ''; })()}
+    <table><thead><tr><th>난이도</th><th>맡음</th><th>해결</th><th>S등급</th></tr></thead><tbody>${Object.keys(설정.난이도).map(k => { const l = 지난.filter(x => x.난 === k); return `<tr><th>${k}</th><td>${l.length}</td><td>${l.filter(x => x.맞).length}</td><td>${l.filter(x => x.등급 === 'S').length}</td></tr>`; }).join('')}</tbody></table></div>
+    ${지난.length ? `<ul class="log">${[...지난].reverse().slice(0, 100).map(x => `<li><span class="mini ${x.맞 ? '' : 'bad'}">${x.등급}</span><div><b>${x.이름}</b><small>${번호글(x.번호)} · ${x.난} · 범인 ${x.범}${x.맞 ? '' : ' (놓침)'}</small></div><button class="txt" data-a="다시" data-v="${x.번호}|${x.난}">다시 풀기</button></li>`).join('')}</ul>` : '<p>아직 맡은 사건이 없습니다.</p>'}</main>`;
+  }
+};
+const 규칙 = N => `<details class="rule" open><summary>이 사건의 규칙</summary><ol><li>범인은 <b>한 명</b>이고, 범행 시각에 현장에 혼자 있었습니다.</li><li>범인은 <b>범행 시각의 알리바이만</b> 거짓말합니다. 나머지 말은 모두 사실입니다.</li><li>${N.딴거짓말 ? '무고한 사람 가운데 <b>딱 한 명</b>도 말 못 할 비밀 때문에 <b>한 번</b> 거짓말합니다. 나머지는 사실만 말합니다.' : '무고한 사람은 <b>사실만</b> 말합니다.'} 같은 방에 있던 사람은 서로를 반드시 봤습니다.</li><li>범인에게는 <b>동기가 있고</b>, 현장의 흔적은 <b>범인의 것</b>입니다. 방의 흔적과 소문은 언제나 사실입니다.</li></ol><p class="small"><b>이렇게 찾습니다.</b> 같은 시각에 두 사람이 모두 “온실에 혼자 있었다”고 말했다면 둘 중 한 명은 거짓말을 한 것입니다. 이때 다른 단서로 한 명을 빼면 범인이 남습니다.</p></details>`;
+
+function 사람탭(){
+  const c = C(), 흔 = c.단서특징.slice(0, 건.본.방[c.현장] ? 2 : 1), 표시 = ['', '의심', '결백'];
+  return c.사람.map((p, i) => { const 동 = 동기앎(i), m = 건.표[i] || 0;
+    return `<section class="card ${m === 2 ? 'dim' : ''}"><div class="who">${얼굴(p, 68)}<div><h3>${p.이름} <small>${p.직업}</small></h3><p class="traits">${특징이름.map(k => `<span class="${흔.includes(k) ? (p.특[k] === c.사람[c.범인].특[k] ? 'hit' : 'miss') : ''}">${p.특[k]}</span>`).join('')}${동 === null ? '' : `<span class="${동 ? 'hit' : 'miss'}">${동 ? '동기 있음' : '동기 없음'}</span>`}</p></div><button class="mark m${m}" data-a="표시" data-v="${i}" aria-label="${p.이름} 표시: ${표시[m] || '없음'}">${표시[m] || '표시'}</button></div>
+    ${건.본.알[i] ? `<table class="alibi"><tbody>${시각들.map((s, t) => `<tr class="${창안(t) ? 'win' : ''}"><th>${s}</th><td>${말하기(i, t)}</td></tr>`).join('')}</tbody></table>` : ''}${건.본.소[i] ? `<p class="rumor">${소문글(i)}</p>` : ''}
+    ${건.본.알[i] && 건.본.소[i] ? '' : `<div class="row">${건.본.알[i] ? '' : `<button data-a="알" data-v="${i}" ${못(설정.비용.알리바이)}>알리바이 묻기 ${값표(설정.비용.알리바이)}</button>`}${건.본.소[i] ? '' : `<button data-a="소" data-v="${i}" ${못(설정.비용.소문)}>소문 묻기 ${값표(설정.비용.소문)}</button>`}</div>`}</section>`; }).join('');
+}
+function 현장탭(){
+  const c = C(), 사 = 사건들.find(s => s.종류 === c.종류), 흔 = 흔적줄();
+  return `<section class="card"><h3>${c.방[c.현장]} <small class="red">사건 현장</small></h3><p>${흔[0]}</p>${흔[1] ? `<p>${흔[1]}</p>` : ''}<p>${사.창}: <b>${건.본.감 ? 시각들[c.때] : c.창.map(t => 시각들[t]).join(' 또는 ')}</b></p><div class="row">${흔[1] ? '' : `<button data-a="방" data-v="${c.현장}" ${못(설정.비용.방)}>현장 자세히 살피기 ${값표(설정.비용.방)}</button>`}${건.본.감 ? '' : `<button data-a="감" ${못(설정.비용.감식)}>${사.창} 감식 ${값표(설정.비용.감식)}</button>`}</div></section>
+  ${c.방.map((r, i) => i === c.현장 ? '' : `<section class="card room"><h3>${r}</h3>${건.본.방[i] ? `<p>${기록글(i)}</p>` : `<button data-a="방" data-v="${i}" ${못(설정.비용.방)}>살펴보기 ${값표(설정.비용.방)}</button>`}</section>`).join('')}
+  <p class="small">방을 살펴보면 어느 한 시각에 몇 명이 있었는지 알 수 있습니다. 용의자들의 말과 숫자가 맞는지 비교해 보세요.</p>`;
+}
+function 수첩탭(){
+  const c = C(); let 속;
+  if(표 === '사람별') 속 = `<div class="scroll"><table class="grid"><thead><tr><th></th>${시각들.map((s, t) => `<th class="${창안(t) ? 'win' : ''}">${s}</th>`).join('')}</tr></thead><tbody>${c.사람.map((p, i) => `<tr class="${건.표[i] === 2 ? 'dim' : ''}"><th>${p.이름}${건.표[i] === 1 ? '<i class="red"> 의심</i>' : ''}</th>${시각들.map((_, t) => `<td class="${창안(t) ? 'win' : ''}">${건.본.알[i] ? `${c.방[c.진술[i][t].방]}<small>${c.진술[i][t].본.length ? 콤마(c.진술[i][t].본) : '혼자'}</small>` : '<span class="na">?</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="small">칸 아래 작은 글씨는 같이 있었다고 말한 사람입니다. 노란 칸은 범행이 있었을 수 있는 시각입니다.</p>`;
+  else { const t = 볼때, 들 = c.사람.map((_, i) => i).filter(i => 건.본.알[i]);
+    속 = `<div class="row times">${시각들.map((s, i) => `<button data-a="볼때" data-v="${i}" class="${t === i ? 'on' : ''}" aria-pressed="${t === i}">${s}</button>`).join('')}</div>${창안(t) ? '<p class="small"><mark>범행이 있었을 수 있는 시각입니다.</mark></p>' : ''}<table class="places"><thead><tr><th>장소</th><th>있었다고 말한 사람</th><th>흔적</th></tr></thead><tbody>${c.방.map((r, i) => { const 있 = 들.filter(p => c.진술[p][t].방 === i), 봄 = c.사람.map((_, q) => [q, 있.filter(p => c.진술[p][t].본.includes(q))]).filter(x => x[1].length && !있.includes(x[0])), g = 건.본.방[i] && c.기록[i] && c.기록[i].때 === t ? c.기록[i].수 + '명' : ''; return `<tr><th>${r}${i === c.현장 ? '<br><small class="red">현장</small>' : ''}</th><td>${있.map(p => `<p><b>${이(p)}</b> <small>${본글(c.진술[p][t])}</small></p>`).join('')}${봄.map(([q, 누]) => `<p class="seen">${이(q)} <small>${조사(콤마(누), '이/가')} 봤다고 함</small></p>`).join('') || (있.length ? '' : '<span class="na">없음</span>')}</td><td class="n">${g}</td></tr>`; }).join('')}</tbody></table><p class="small">같은 방에 있던 사람끼리는 서로 봤다고 말해야 합니다. 어긋나는 곳을 찾으세요.</p>`; }
+  return `<div class="row seg">${['사람별','장소별'].map(k => `<button data-a="표" data-v="${k}" class="${표 === k ? 'on' : ''}" aria-pressed="${표 === k}">${k} 표</button>`).join('')}</div>${속}
+  <section class="card"><h3>조수의 도움</h3>${건.조수.map(p => `<p>“${조사(이(p), '은/는')} 범인이 될 수 없습니다. 모은 단서와 앞뒤가 안 맞습니다.”</p>`).join('')}<div class="row"><button data-a="조수" ${못(설정.비용.조수)}>한 명 빼 달라고 하기 ${값표(설정.비용.조수)}</button></div><p class="small">지금까지 모은 단서만으로 뺄 수 있는 사람을 한 명 알려줍니다. 뺄 사람이 없으면 시간을 쓰지 않습니다.</p></section>${규칙(설정.난이도[c.난]).replace(' open', '')}`;
+}
+function 지목탭(){
+  const c = C(), z = 건.지목, 단 = z.때 === null ? [] : 단서들(c, 건.본, z.때).filter(d => !(d.k === '진술' && d.i === z.범인)), 준비 = z.범인 !== null && z.때 !== null;
+  return `<section class="card"><h3>1. 범인은 누구입니까?</h3><div class="pick">${c.사람.map((p, i) => `<button data-a="범인" data-v="${i}" class="${z.범인 === i ? 'on' : ''} ${건.표[i] === 2 ? 'dim' : ''}" aria-pressed="${z.범인 === i}">${얼굴(p, 54)}<span>${p.이름}</span></button>`).join('')}</div></section>
+  <section class="card"><h3>2. 언제 저질렀습니까?</h3><div class="row times">${(건.본.감 ? [c.때] : c.창).map(t => `<button data-a="때" data-v="${t}" class="${z.때 === t ? 'on' : ''}" aria-pressed="${z.때 === t}">${시각들[t]}</button>`).join('')}</div></section>
+  ${준비 ? `<section class="card"><h3>3. 거짓말을 깨뜨릴 단서는?</h3>${건.본.알[z.범인] ? `<p class="claim">${이(z.범인)}의 ${시각들[z.때]} 알리바이: ${말하기(z.범인, z.때)}</p>${단.length ? `<div class="opts">${단.map((d, i) => { const on = z.단서 && z.단서.k === d.k && z.단서.i === d.i; return `<button data-a="단서" data-v="${d.k}|${d.i}" class="${on ? 'on' : ''}" aria-pressed="${on}">${단서글(d)}</button>`; }).join('')}</div>` : '<p>이 시각에 대해 모은 단서가 없습니다.</p>'}` : '<p>이 사람의 알리바이를 듣지 않아 거짓말을 짚을 수 없습니다.</p>'}<p class="small">고르지 않아도 지목할 수 있지만 점수가 낮아집니다.</p></section><button class="main wide" data-a="체포">${이(z.범인)} 체포하기</button><p class="small">한 번 체포하면 되돌릴 수 없습니다.</p>` : ''}`;
+}
+function 결과화면(){
+  const c = C(), r = 건.결과, 범 = c.사람[c.범인], 사 = 사건들.find(s => s.종류 === c.종류), 거 = c.진술[c.범인][c.때], 깨 = [...단서들(c, 모두본(c), c.때)].filter(d => !(c.딴 && d.k === '진술' && d.i === c.딴.p && c.딴.t === c.때) && 깨나(c, c.범인, c.때, d));
+  const 이유 = d => d.k === '기록' ? `${c.방[d.i]}의 흔적을 보면 그 시각에 ${d && c.기록[d.i].수 ? c.기록[d.i].수 + '명만 있었습니다' : '아무도 없었습니다'}.` : c.진술[d.i][c.때].방 === 거.방 ? `같은 시각 ${c.방[거.방]}에 있던 ${조사(이(d.i), '은/는')} ${조사(범.이름, '을/를')} 보지 못했습니다.` : `${조사(이(d.i), '은/는')} 그 시각에 ${c.방[c.진술[d.i][c.때].방]}에 있었습니다.`;
+  return `${머리(번호글(c.번호))}<main><div class="sheet verdict"><div class="stamp ${r.맞 ? '' : 'bad'}"><b>${r.등급}</b><span>${r.맞 ? '사건 해결' : '미제 사건'}</span></div>${얼굴(범, 96)}<h2>${r.맞 ? `범인은 ${범.이름}` : `진범은 ${범.이름}`}</h2><p>${r.맞 ? '자백을 받아 냈습니다.' : `체포한 ${조사(이(건.지목.범인), '은/는')} 무고했습니다. 진짜 범인은 유유히 떠났습니다.`}</p></div>
+  <div class="sheet"><h3>사건의 진상</h3><p>${범.직업} ${조사(범.이름, '은/는')} ${c.동기말[c.범인]}. <b>${시각들[c.때]}</b>, ${c.방[c.현장]}에 혼자 들어가 ${c.종류 === '살인' ? '일을 저질렀습니다' : `‘${c.피}’${조사(c.피, '을/를').slice(c.피.length)} 훔쳤습니다`}.</p><p>그 시각에 <mark>${c.방[거.방]}에 있었다</mark>고 했지만 거짓말이었습니다. ${이유(깨[0])}</p>${c.딴 ? `<p>${이(c.딴.p)}도 ${시각들[c.딴.t]}에 대해 거짓말했습니다. 사실은 ${c.방[c.자리[c.딴.t][c.딴.p]]}에서 ${c.딴.비밀}고 합니다.</p>` : ''}</div>
+  <div class="sheet"><h3>실제로 있던 곳</h3><div class="scroll"><table class="grid"><thead><tr><th></th>${시각들.map((s, t) => `<th class="${t === c.때 ? 'win' : ''}">${s}</th>`).join('')}</tr></thead><tbody>${c.사람.map((p, i) => `<tr><th class="${i === c.범인 ? 'red' : ''}">${p.이름}</th>${시각들.map((_, t) => { const 참 = c.자리[t][i], 말 = c.진술[i][t].방; return `<td>${참 !== 말 ? `<b class="red">${c.방[참]}</b><small><s>${c.방[말]}</s></small>` : c.방[참]}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="small">빨간 글씨는 실제로 있던 곳, 줄을 그은 글씨는 거짓말입니다.</p></div>
+  <div class="sheet"><h3>다른 사람이 범인이 아닌 까닭</h3><ul class="why">${c.사람.map((p, i) => i === c.범인 ? '' : `<li><b>${p.이름}</b> ${결백까닭(c, i)}</li>`).join('')}</ul></div>
+  <div class="sheet"><h3>채점</h3><table><tbody>${[['범인', r.맞 ? 설정.점수.범인 : 0, 설정.점수.범인],['범행 시각', r.시 ? 설정.점수.시각 : 0, 설정.점수.시각],['거짓말을 깨뜨린 단서', r.모 ? 설정.점수.모순 : 0, 설정.점수.모순],['남긴 시간', r.남점, 설정.점수.남은시간최대]].map(([a, b, d]) => `<tr><th>${a}</th><td>${b} / ${d}</td></tr>`).join('')}<tr class="sum"><th>합계</th><td>${r.점} / 100</td></tr></tbody></table></div></main><footer><button data-a="처음">처음으로</button><button class="main" data-a="새" data-v="${c.난}">${c.난} 사건 하나 더</button></footer>`;
+}
+
+/* ============================ 버튼 ============================ */
+function 그리기(위){ const y = 위 ? 0 : scrollY; $.innerHTML = 화면들[화면](); scrollTo(0, y); }
+function 시작(번호, 난){ 건 = { c: 새사건(번호, 난), 본: null, 남은: 설정.난이도[난].시간, 표: {}, 조수: [], 지목: { 범인: null, 때: null, 단서: null }, 결과: null }; 건.본 = 처음본(건.c); 화면 = '개요'; 탭 = '사람'; 안내 = ''; 볼때 = 건.c.창[0]; 저장(); 그리기(true); }
+let 버릴 = null;
+$.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if(!b || b.disabled) return; const a = b.dataset.a, v = b.dataset.v; let 위 = false; const 전안 = 안내; 안내 = '';
+  if(a === '처음' || a === '기록'){ 화면 = a; 위 = true; }
+  else if(a === '새' || a === '다시'){ const [번, 난] = a === '다시' ? [+v.split('|')[0], v.split('|')[1]] : v === '오늘' ? [오늘번호(), '보통'] : [1 + Math.floor(Math.random() * 999999), v];
+    if(건 && !건.결과 && 버릴 !== v){ 버릴 = v; b.innerHTML = '<b>한 번 더 누르면 시작</b><span>하던 수사는 사라집니다</span>'; b.classList.add('sure'); return; } 버릴 = null; return 시작(번, 난); }
+  else if(a === '이어'){ 화면 = '수사'; 위 = true; } else if(a === '수사'){ 화면 = '수사'; 위 = true; }
+  else if(a === '탭'){ 탭 = v; 위 = true; } else if(a === '표') 표 = v; else if(a === '볼때') 볼때 = +v;
+  else if(a === '표시') 건.표[v] = ((건.표[v] || 0) + 1) % 3;
+  else if(['알','소','방','감','조수'].includes(a) && 건 && !건.결과){ const 값 = 설정.비용[{ 알: '알리바이', 소: '소문', 방: '방', 감: '감식', 조수: '조수' }[a]]; if(건.남은 < 값) return;
+    if(a === '조수'){ const 남 = 범인후보(건.c, 건.본), 뺄 = 건.c.사람.map((_, i) => i).filter(i => !남.includes(i) && !건.조수.includes(i)); if(!뺄.length) 안내 = '조수: “지금 모은 단서로는 더 뺄 수 있는 사람이 없습니다.” 시간은 쓰지 않았습니다.'; else { const 새 = 뺄.filter(i => 건.표[i] !== 2); const p = (새.length ? 새 : 뺄)[0]; 건.조수.push(p); 건.표[p] = 2; 건.남은 -= 값; } }
+    else { if(a === '감' ? 건.본.감 : 건.본[a][v]) return; 하기(건.본, [a, +v]); 건.남은 -= 값; if(a === '감' && 건.지목.때 !== 건.c.때){ 건.지목.때 = null; 건.지목.단서 = null; } if(a === '감') 볼때 = 건.c.때; }
+    if(!건.남은) 안내 = '수사 시간이 끝났습니다. 수첩을 살펴보고 범인을 지목하세요.'; }
+  else if(a === '범인'){ 건.지목.범인 = +v; 건.지목.단서 = null; if(건.본.감) 건.지목.때 = 건.c.때; } else if(a === '때'){ 건.지목.때 = +v; 건.지목.단서 = null; }
+  else if(a === '단서'){ const [k, i] = v.split('|'); 건.지목.단서 = { k, i: +i, 때: 건.지목.때 }; }
+  else if(a === '체포'){ if(건.결과 || 건.지목.범인 === null || 건.지목.때 === null) return; const c = 건.c, r = 건.결과 = 채점(c, 건.본, 건.남은, 건.지목);
+    if(!지난.some(x => x.번호 === c.번호 && x.난 === c.난)) 지난.push({ 번호: c.번호, 난: c.난, 이름: 사건명(c), 범: c.사람[c.범인].이름, 맞: r.맞, 점: r.점, 등급: r.등급 }); 화면 = '결과'; 위 = true; }
+  버릴 = null; 저장(); 그리기(위);
+});
+그리기(true);
+</script>
+</body>
+</html>
