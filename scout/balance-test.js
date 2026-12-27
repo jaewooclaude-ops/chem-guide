@@ -12,7 +12,7 @@ const z = (p, k, m, s) => { const v = E.기록값(p, k); return v === null ? 0 :
 const 세이버 = p => p.투수 ? z(p, 'KBB', .092, .075) + z(p, 'FIP', 4.3, -1.15) * .4 + z(p, '구속', 139, 4.4) * .9 + (18.6 - p.나이) * .5 + (p.상대 - 100) * .02
   : z(p, 'wRC', 100, 47) * .5 + z(p, 'BBp', .085, .04) * .6 + z(p, 'Kp', .187, -.064) * .6 + z(p, '타구', 132, 6.3) * .7 + z(p, '일루', 4.45, -.2) * .5 + z(p, '송구속', 126, 6) * .4 + (18.6 - p.나이) * .5 + (p.상대 - 100) * .02;
 const 트래킹 = p => p.투수 ? z(p, '회전', 2100, 190) + z(p, '슬헛', .26, .1) + z(p, '존', .45, .07) + z(p, '커헛', .22, .1) * .7 + z(p, '초구', .55, .08) * .7 : z(p, '강타', .29, .12) + z(p, '쫓', .33, -.085) + z(p, '존컨', .8, .075);
-function 판단(p){ const e = E.지금추정(p), l = [[e.fv, e.fv오차 / 1.28], [43 + 세이버(p) * 5, 13]]; p.의견.slice(0, 2 + Math.max(0, p.조사 - 1)).forEach(o => l.push([o.fv, 20])); if(p.조사 >= 1) l.push([43 + 트래킹(p) * 4, 10]); return l.reduce((s, [v, d]) => s + v / d / d, 0) / l.reduce((s, [, d]) => s + 1 / d / d, 0); }
+function 판단(p){ const e = E.지금추정(p), l = [[e.fv, e.fv오차 / 1.28], [43 + 세이버(p) * 5, 13]]; p.의견.slice(0, 2 + Math.max(0, p.조사 - 1)).forEach(o => l.push([o.fv, 20])); if(p.조사 >= 1) l.push([43 + 트래킹(p) * 4, 10]); const 말 = (p.동료 || []).slice(0, 1 + p.조사).map(o => o.단).filter(v => v !== null); return l.reduce((s, [v, d]) => s + v / d / d, 0) / l.reduce((s, [, d]) => s + 1 / d / d, 0) + (말.length ? avg(말) * 말.length / (말.length + 1) * 1.6 : 0); }
 const 자리값 = { 급함: 3.5, 빈자리: 0, 넘침: -8 };
 const 방식 = {
   '무작위': { 값: p => (p.id * 7919) % 61, 자리: false }, '성적 점수만 보기': { 값: p => (E.성적점수(p) ?? 35) / 3 },
@@ -20,10 +20,11 @@ const 방식 = {
 };
 
 if(일 === '리그'){   // 모든 구단이 AI. 해마다 60명이 들어와 은퇴할 때까지
-  const 씨 = +process.argv[4], 판 = Math.max(1, Math.round(5 * 배율)), 해수 = 60, o = { 라: Array.from({ length: 6 }, () => [0, 0, 0, 0]), 타: [], 방: [], 소타: 0, 소사: 0, 소방: 0, 소사방: 0, 은: [], 년: [], 전: 0, 결: 0, 감: 0, 감수: 0, 홈: 0, WAR: [], MVP: [], 승: [], 해: 0, 드래프트: 0, 사건: {}, 선수해: 0, 통타: 0, 통홈: 0, 통승: 0, 우승: Array(10).fill(0), 등: {} };
+  const 씨 = +process.argv[4], 판 = Math.max(1, Math.round(5 * 배율)), 해수 = 60, o = { 라: Array.from({ length: 6 }, () => [0, 0, 0, 0]), 타: [], 방: [], 소타: 0, 소사: 0, 소방: 0, 소사방: 0, 은: [], 년: [], 전: 0, 결: 0, 감: 0, 감수: 0, 홈: 0, WAR: [], MVP: [], 승: [], 해: 0, 드래프트: 0, 사건: {}, 선수해: 0, 외: { 실패: [], 보통: [], 성공: [] }, 통타: 0, 통홈: 0, 통승: 0, 우승: Array(10).fill(0), 등: {} };
   for(let i = 0; i < 판; i++){ const g = E.새게임(씨 * 1000 + i * 7919);
     for(let y = 0; y < 해수; y++){ while(g.지명.length < E.총지명()) E.AI지명(g); const 전 = E.현역(g).length + 60; E.한시즌(g); o.해++; o.선수해 += 전;
       for(const q of g.명부){ const s = q.시즌[q.시즌.length - 1]; if(s && s.해 === g.해) for(const e of s.사건) o.사건[e.k] = (o.사건[e.k] || 0) + 1; if(s && s.해 === g.해 && s.역할){ if(s.투수){ const v = E.시즌방어율(s); if(s.이닝 >= E.설정.투구.규정이닝) o.방.push(+v.toFixed(3)); else { o.소사방++; if(v < 1) o.소방++; } } else { const v = E.시즌타율(s); if(s.타석 >= E.설정.타격.규정타석) o.타.push(+v.toFixed(4)); else { o.소사++; if(v >= .4) o.소타++; } o.홈 = Math.max(o.홈, s.홈런); } if(q.상.some(a => a.해 === g.해 && a.k === 'MVP')) o.MVP.push(s.WAR); }
+        if(s && s.해 === g.해 && s.외 && !q.외) o.외[q.해외.결].push(q.해외.까지 - q.해외.부터 + 1);
         if(q.끝해 === g.해){ if(q.상태 === '은퇴') o.은.push(E.나이(q)); if(q.전당) o.전++; if(q.결번) o.결++; o.통타 = Math.max(o.통타, q.통산.안타); o.통홈 = Math.max(o.통홈, q.통산.홈런); o.통승 = Math.max(o.통승, q.통산.승); } }
       o.승.push(g.작년승[0], g.작년승[9]); o.감 += g.감독.filter(m => m.g).length; o.감수 += 10; o.우승[g.올해.순위[0]]++; if(y < 해수 - 1) E.다음해(g); }
     for(const n in g.기수) if(g.기수[n].등급 && g.해 - n >= 12){ o.드래프트++; o.등[g.기수[n].등급] = (o.등[g.기수[n].등급] || 0) + 1; for(const x of g.기수[n].표) o.라[Math.ceil(x[3] / 10) - 1][x[5]]++; } }
@@ -60,7 +61,8 @@ if(일 === '리그'){   // 모든 구단이 AI. 해마다 60명이 들어와 은
     const 은 = 이('은'), 승 = 이('승'), 우 = [0,1,2,3,4,5,6,7,8,9].map(t => L.reduce((s, o) => s + o.우승[t], 0));
     console.log(`[5] 은퇴 나이 평균 ${avg(은).toFixed(1)} (${최(은, Math.min)}~${최(은, Math.max)}세), 명예의 전당 ${(합('전') / 해).toFixed(2)}명/년, 영구결번 ${(합('결') / 해).toFixed(2)}명/년, 선수 출신 감독 ${pc(합('감'), 합('감수'))}, MVP 평균 WAR ${avg(이('MVP')).toFixed(1)}`);
     console.log(`    통산 최고: ${Math.max(...L.map(o => o.통타))}안타, ${Math.max(...L.map(o => o.통홈))}홈런, ${Math.max(...L.map(o => o.통승))}승 / 1위 평균 ${avg(승.filter((_, i) => i % 2 === 0)).toFixed(0)}승, 10위 평균 ${avg(승.filter((_, i) => i % 2)).toFixed(0)}승 / 구단별 우승 비율 ${우.map(v => pc(v, 해, 0)).join(' ')}`);
-    const 사 = {}; for(const o of L) for(const k in o.사건) 사[k] = (사[k] || 0) + o.사건[k]; console.log('    경기 밖과 폭발 (리그 전체 한 해 평균):', ['마약','약물','스캔들','폭발','벽','각성','결혼','선행','투병','상실'].map(k => `${k} ${((사[k] || 0) / 해).toFixed(2)}`).join(', '));
+    const 사 = {}; for(const o of L) for(const k in o.사건) 사[k] = (사[k] || 0) + o.사건[k]; console.log('    경기 밖과 폭발 (리그 전체 한 해 평균):', ['마약','약물','스캔들','폭발','벽','각성','결혼','선행','투병','상실','진출'].map(k => `${k} ${((사[k] || 0) / 해).toFixed(2)}`).join(', '));
+    console.log('    해외 진출 뒤 돌아온 선수:', ['실패','보통','성공'].map(k => { const l = L.flatMap(o => o.외[k]); return `${k} ${l.length}명 (평균 ${avg(l).toFixed(1)}년)`; }).join(', '));
     const I = 답[답.length - 1]; console.log("[6] 80% 오차 띠 적중:", I.맞.map((v, k) => `조사 ${k}회 ${pc(v, I.n, 0)}(±${(I.폭[k] / I.n).toFixed(1)})`).join(', ')); console.log("[7] '남을 확률' 표시 → 실제:", I.통.map(([a, b, n]) => n ? `${pc(a, n, 0)} → ${pc(b, n, 0)}` : '-').join(', '));
     console.log('\n[8] 플레이 방식별 40년 (순위와 신뢰는 13년째부터)'); console.table(답.slice(4, -1).map(o => { const n = o.차.length, 판 = o.크.length, 등 = k => o.등[k] || 0; return { 방식: o.이름, '드래프트 B 이상': pc(등('S') + 등('A') + 등('B'), n), S: pc(등('S'), n), F: pc(등('F'), n), '평균 신뢰': avg(o.신).toFixed(0), '조사 포인트': avg(o.포).toFixed(0), '첫 코치/감독': [0, 1].map(k => o.첫코.map(x => x[k]).sort((a, b) => a - b)[o.첫코.length >> 1]).join('/') + '년', '평균 순위': avg(o.순).toFixed(1), 우승: pc(o.우, o.순.length), '전당/판': (o.전 / 판).toFixed(1), '지도자/판': (o.지 / 판).toFixed(1), '저장 KB': (avg(o.크) / 1000).toFixed(0) }; }));
   }).catch(e => { console.error(e); process.exit(1); });
